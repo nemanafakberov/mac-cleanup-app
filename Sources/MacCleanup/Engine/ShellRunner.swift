@@ -1,0 +1,210 @@
+import Foundation
+
+struct ShellOutput: Sendable {
+    let exitCode: Int32
+    let stdout: String
+    let stderr: String
+}
+
+enum ShellRunner {
+    static var enrichedPATH: String {
+        let home = SafetyGuard.homePath
+        let candidates = [
+            "\(home)/.local/bin",
+            "/opt/homebrew/bin",
+            "/opt/homebrew/sbin",
+            "/usr/local/bin",
+            "\(home)/.npm-global/bin",
+            "\(home)/.cargo/bin",
+            "/usr/bin",
+            "/bin",
+            "/usr/sbin",
+            "/sbin"
+        ]
+        let existing = ProcessInfo.processInfo.environment["PATH"] ?? ""
+        var parts = candidates
+        for p in existing.split(separator: ":").map(String.init) where !parts.contains(p) {
+            parts.append(p)
+        }
+        return parts.joined(separator: ":")
+    }
+
+    static func findBinary(_ name: String) -> String? {
+        let fm = FileManager.default
+        for dir in enrichedPATH.split(separator: ":").map(String.init) {
+            let full = "\(dir)/\(name)"
+            if fm.isExecutableFile(atPath: full) {
+                return full
+            }
+        }
+        return nil
+    }
+
+    /// Запускает программу и ждёт её, не занимая поток. Отмена задачи останавливает программу.
+    static func run(_ executablePath: String, args: [String] = [], stdin: String? = nil, timeoutSeconds: TimeInterval = 30) async -> ShellOutput {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executablePath)
+        process.arguments = args
+        process.currentDirectoryURL = URL(fileURLWithPath: NSTemporaryDirectory())
+
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = enrichedPATH
+        process.environment = env
+
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        process.standardOutput = outPipe
+        process.standardError = errPipe
+
+        let inPipe = stdin.map { _ in Pipe() }
+        if let inPipe {
+            process.standardInput = inPipe
+        } else {
+            process.standardInput = FileHandle.nullDevice
+        }
+
+        // Читаем параллельно с работой процесса, иначе большой объём забивает буфер канала
+        let drained = DispatchGroup()
+        let output = PipeBuffer(outPipe, group: drained)
+        let errors = PipeBuffer(errPipe, group: drained)
+        let run = ProcessRun(process)
+
+        if Task.isCancelled {
+            return ShellOutput(exitCode: -3, stdout: "", stderr: L("Отменено", "Cancelled"))
+        }
+
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                run.setContinuation(continuation)
+                process.terminationHandler = { process in
+                    let status = process.terminationStatus
+                    let complete: @Sendable () -> Void = {
+                        if run.timedOut {
+                            run.finish(ShellOutput(exitCode: -2, stdout: "", stderr: L("Таймаут выполнения (\(Int(timeoutSeconds)) сек)", "Timed out (\(Int(timeoutSeconds)) s)")))
+                        } else {
+                            run.finish(ShellOutput(exitCode: status, stdout: output.text, stderr: errors.text))
+                        }
+                    }
+                    // Ждём, пока каналы дочитаются, но не блокируя поток. Дочерние процессы
+                    // могут держать канал открытым, поэтому через 2 с завершаем с тем, что есть.
+                    // finish срабатывает один раз: какой вызов первый, тот и считается
+                    drained.notify(queue: .global(), execute: complete)
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 2, execute: complete)
+                }
+
+                do {
+                    try run.launch()
+                } catch {
+                    output.close()
+                    errors.close()
+                    run.finish(ShellOutput(exitCode: -1, stdout: "", stderr: error.localizedDescription))
+                    return
+                }
+
+                if let stdin, let inPipe {
+                    let writer = inPipe.fileHandleForWriting
+                    // Процесс может выйти, не дочитав: нужна ошибка записи, а не SIGPIPE
+                    _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
+                    DispatchQueue.global().async {
+                        try? writer.write(contentsOf: Data(stdin.utf8))
+                        try? writer.close()
+                    }
+                }
+
+                DispatchQueue.global().asyncAfter(deadline: .now() + timeoutSeconds) {
+                    run.stop(becauseOfTimeout: true)
+                }
+            }
+        } onCancel: {
+            run.stop(becauseOfTimeout: false)
+        }
+    }
+}
+
+/// Процесс и продолжение, которое нужно возобновить ровно один раз. Всё общее состояние под замком.
+private final class ProcessRun: @unchecked Sendable {
+    private let process: Process
+    private let lock = NSLock()
+    private var launched = false
+    private var didTimeOut = false
+    private var continuation: CheckedContinuation<ShellOutput, Never>?
+
+    init(_ process: Process) {
+        self.process = process
+    }
+
+    var timedOut: Bool { lock.withLock { didTimeOut } }
+
+    func setContinuation(_ continuation: CheckedContinuation<ShellOutput, Never>) {
+        lock.withLock { self.continuation = continuation }
+    }
+
+    func launch() throws {
+        try lock.withLock {
+            try process.run()
+            launched = true
+        }
+    }
+
+    /// Сначала просим завершиться, через полсекунды — SIGKILL.
+    func stop(becauseOfTimeout: Bool) {
+        let pid: pid_t? = lock.withLock {
+            // terminate() у незапущенного процесса бросает исключение
+            guard launched, process.isRunning else { return nil }
+            if becauseOfTimeout { didTimeOut = true }
+            process.terminate()
+            return process.processIdentifier
+        }
+        guard let pid else { return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { [self] in
+            if lock.withLock({ process.isRunning }) {
+                kill(pid, SIGKILL)
+            }
+        }
+    }
+
+    func finish(_ output: ShellOutput) {
+        let continuation = lock.withLock {
+            defer { self.continuation = nil }
+            return self.continuation
+        }
+        continuation?.resume(returning: output)
+    }
+}
+
+private final class PipeBuffer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+    private let handle: FileHandle
+    private let group: DispatchGroup
+    private var isOpen = true
+
+    init(_ pipe: Pipe, group: DispatchGroup) {
+        handle = pipe.fileHandleForReading
+        self.group = group
+        group.enter()
+        handle.readabilityHandler = { [weak self] handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty {
+                self?.close()
+            } else {
+                self?.lock.withLock { self?.data.append(chunk) }
+            }
+        }
+    }
+
+    /// Конец данных или процесс не запустился: больше не читаем.
+    func close() {
+        let wasOpen = lock.withLock {
+            defer { isOpen = false }
+            return isOpen
+        }
+        guard wasOpen else { return }
+        handle.readabilityHandler = nil
+        group.leave()
+    }
+
+    var text: String {
+        lock.withLock { String(data: data, encoding: .utf8) ?? "" }
+    }
+}
