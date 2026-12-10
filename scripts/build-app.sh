@@ -14,11 +14,20 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="MacCleanup"
 DIST_DIR="$ROOT_DIR/dist"
-BUNDLE_DIR="$DIST_DIR/${APP_NAME}.app"
+# Spotlight skips folders ending in .noindex, so this copy doesn't show up among installed apps
+BUNDLE_DIR="$DIST_DIR/app.noindex/${APP_NAME}.app"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 DERIVED_DIR="$(mktemp -d -t MacCleanupBuild)"
-trap 'rm -rf "$DERIVED_DIR"' EXIT
+# Xcode registers every build with Launch Services; a deleted build would stay in the app list
+trap '"$LSREGISTER" -u "$DERIVED_DIR/Build/Products/Release/$APP_NAME.app" 2> /dev/null || true; rm -rf "$DERIVED_DIR"' EXIT
 
 cd "$ROOT_DIR"
+
+# make-dmg.sh mounts its image as /Volumes/MacCleanup, so that name has to be free
+if [[ -e "/Volumes/$APP_NAME" ]]; then
+    echo "Error: a disk named $APP_NAME is mounted. Eject it and run the script again." >&2
+    exit 1
+fi
 
 echo "→ Building $APP_NAME (Release)…"
 # Another development team: DEVELOPMENT_TEAM=<your Team ID> ./scripts/build-app.sh
@@ -38,8 +47,8 @@ if ! xcodebuild -project "$APP_NAME.xcodeproj" \
     exit 1
 fi
 
-mkdir -p "$DIST_DIR"
-rm -rf "$BUNDLE_DIR"
+mkdir -p "$(dirname "$BUNDLE_DIR")"
+rm -rf "$BUNDLE_DIR" "$DIST_DIR/$APP_NAME.app"
 ditto "$DERIVED_DIR/Build/Products/Release/$APP_NAME.app" "$BUNDLE_DIR"
 
 DEVELOPER_ID="$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ { print $2; exit }')"
@@ -72,5 +81,6 @@ if [[ -n "$DEVELOPER_ID" ]]; then
     fi
 fi
 
+"$LSREGISTER" -u "$BUNDLE_DIR" 2> /dev/null || true
 echo "✓ Done: $BUNDLE_DIR"
 echo "  Disk image for the release: $DMG_PATH"

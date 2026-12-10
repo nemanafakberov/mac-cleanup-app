@@ -10,7 +10,7 @@ Requires macOS 14+ and Xcode with Swift 6.
 ./scripts/build-app.sh
 ```
 
-The app and a disk image for the release appear in `dist/`. To install straight into Applications, run `./scripts/install-app.sh`.
+The disk image for the release appears in `dist/`, and the app itself in `dist/app.noindex/`. To install straight into Applications, run `./scripts/install-app.sh`.
 
 The disk image window is laid out by `scripts/make-dmg.sh` through Finder, so the first build asks to let your terminal control Finder. Its background comes from `scripts/make-dmg-background.swift`.
 
