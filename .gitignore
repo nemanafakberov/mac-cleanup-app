@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Xcode: личные настройки и сборки
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# Готовые сборки: архив прикрепляется к релизу, а не хранится в коде
+dist/
