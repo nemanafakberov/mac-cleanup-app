@@ -57,19 +57,9 @@ codesign --verify --strict "$BUNDLE_DIR"
 # Disk image for GitHub Releases: the app next to an Applications link, so it installs by dragging
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$BUNDLE_DIR/Contents/Info.plist")"
 DMG_PATH="$DIST_DIR/$APP_NAME-$VERSION.dmg"
-STAGING_DIR="$DERIVED_DIR/dmg"
-mkdir -p "$STAGING_DIR"
-ditto "$BUNDLE_DIR" "$STAGING_DIR/$APP_NAME.app"
-ln -s /Applications "$STAGING_DIR/Applications"
 rm -f "$DMG_PATH" "$DIST_DIR/$APP_NAME-$VERSION.zip"
 echo "→ Creating the disk image…"
-# Newer macOS has `diskutil image`; older versions only hdiutil, which is deprecated there
-if diskutil image create from --help > /dev/null 2>&1; then
-    diskutil image create from --format UDZO --volumeName "$APP_NAME" "$STAGING_DIR" "$DMG_PATH" > /dev/null 2>&1 \
-        || { echo "Error: couldn't create the disk image" >&2; exit 1; }
-else
-    hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING_DIR" -format UDZO -ov "$DMG_PATH" > /dev/null
-fi
+"$ROOT_DIR/scripts/make-dmg.sh" "$BUNDLE_DIR" "$DMG_PATH"
 
 if [[ -n "$DEVELOPER_ID" ]]; then
     codesign --force --timestamp --sign "$DEVELOPER_ID" "$DMG_PATH"
