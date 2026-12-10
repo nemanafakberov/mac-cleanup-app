@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
+- Releases ship as a `.dmg` disk image instead of a `.zip` archive.
 - English is now the project's base language. The app still follows the system language (English or Russian).
 
 ### Added

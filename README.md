@@ -64,7 +64,7 @@ All checks live in [`SafetyGuard.swift`](Sources/MacCleanup/Engine/SafetyGuard.s
 
 ## Installation
 
-1. Download `MacCleanup-<version>.zip` from [Releases](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest), unzip it and move `MacCleanup.app` to Applications.
+1. Download `MacCleanup-<version>.dmg` from [Releases](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest), open it and drag MacCleanup onto the Applications folder.
 2. Open the app. macOS will say it can't verify the developer — click “Done”.
 3. Open System Settings → Privacy & Security, scroll down to the message about MacCleanup, click “Open Anyway” and confirm with your password.
 4. For a full check, give MacCleanup Full Disk Access; for keyboard cleaning, give it Accessibility access. The app shows where to do this.
@@ -76,13 +76,15 @@ Requires macOS 14 or later. Steps 2–3 are needed because the app is not notari
 
 ## Building
 
+This section is for developers: to use the app, download it from [Releases](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest).
+
 Requires macOS 14+ and Xcode with Swift 6.
 
 ```bash
 ./scripts/build-app.sh
 ```
 
-The app and a release archive appear in `dist/`. To install straight into Applications, run `./scripts/install-app.sh`.
+The app and a disk image for the release appear in `dist/`. To install straight into Applications, run `./scripts/install-app.sh`.
 
 The project uses the author's development team. Pick your own in Xcode (MacCleanup target → Signing & Capabilities) or pass it to the script:
 
