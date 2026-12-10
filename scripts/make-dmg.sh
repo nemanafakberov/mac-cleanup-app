@@ -92,6 +92,7 @@ fi
 
 sync
 rm -rf "$MOUNT_DIR/.fseventsd"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$MOUNT_DIR/$APP_NAME" 2> /dev/null || true
 diskutil eject "$MOUNT_DIR" > /dev/null
 # Compress into the final image. On newer macOS hdiutil prints a deprecation notice, hidden here
 hdiutil convert "$RW_IMAGE" -format UDZO -ov -o "$DMG_PATH" > /dev/null 2>&1 \

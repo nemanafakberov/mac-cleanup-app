@@ -10,7 +10,7 @@ echo "→ Updating /Applications/MacCleanup.app…"
 pkill -x MacCleanup 2>/dev/null || true
 sleep 0.3
 rm -rf /Applications/MacCleanup.app
-ditto "$ROOT_DIR/dist/MacCleanup.app" /Applications/MacCleanup.app
+ditto "$ROOT_DIR/dist/app.noindex/MacCleanup.app" /Applications/MacCleanup.app
 
 echo "✓ Done! Launching MacCleanup…"
 open /Applications/MacCleanup.app
