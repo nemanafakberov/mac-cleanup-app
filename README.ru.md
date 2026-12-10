@@ -11,7 +11,7 @@
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Package.swift)
 [![Лицензия MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[**Скачать**](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest) · [Установка](#установка) · [Возможности](#возможности) · [Сборка](#сборка) · [English](README.md)
+[**Скачать**](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest) · [Установка](#установка) · [Возможности](#возможности) · [English](README.md)
 
 <img src="docs/screenshots/overview.png" alt="Обзор: сколько можно очистить, свободное место, нагрузка и история очисток" width="860">
 
@@ -76,29 +76,7 @@
 
 ## Сборка
 
-Этот раздел для разработчиков: чтобы просто пользоваться приложением, скачайте его со страницы [Releases](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest).
-
-Нужны macOS 14+ и Xcode с Swift 6.
-
-```bash
-./scripts/build-app.sh
-```
-
-Готовое приложение и образ диска для релиза появятся в `dist/`. Чтобы сразу поставить в «Программы», запустите `./scripts/install-app.sh`.
-
-В проекте указана команда разработчика автора. Выберите свою в Xcode (цель MacCleanup → Signing & Capabilities) или передайте её скрипту:
-
-```bash
-DEVELOPMENT_TEAM=<ваш Team ID> ./scripts/build-app.sh
-```
-
-Тесты запускаются и через Xcode, и через Swift Package:
-
-```bash
-swift test
-```
-
-Новый `.swift`-файл нужно добавить и в Xcode-проект, иначе упадёт `XcodeProjectSyncTests`. Как выпускать релизы — в [docs/RELEASING.md](docs/RELEASING.md) (на английском).
+Как собрать приложение самому или поучаствовать в разработке — в [CONTRIBUTING.md](CONTRIBUTING.md) (на английском).
 
 ## Лицензия
 
