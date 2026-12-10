@@ -4,12 +4,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-10
+
 ### Changed
 - Releases ship as a `.dmg` disk image instead of a `.zip` archive.
 - English is now the project's base language. The app still follows the system language (English or Russian).
 
 ### Added
-- Screenshots, a Russian README, issue templates.
+- Screenshots, a Russian README, issue templates and contributor notes.
 
 ## [1.0.0] - 2026-12-10
 
@@ -25,5 +27,6 @@ First public release.
 - AI assistant through Claude Code, Codex or Gemini CLI.
 - Menu bar monitor and command palette.
 
-[Unreleased]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/nemanafakberov/mac-cleanup-app/releases/tag/v1.0.0
