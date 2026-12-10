@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports and ideas are welcome in [Issues](https://github.com/nemanafakberov/mac-cleanup-app/issues). Можно писать по-русски.
+Report bugs and suggest ideas in [Issues](https://github.com/nemanafakberov/mac-cleanup-app/issues). Можно писать по-русски.
 
 ## Building
 

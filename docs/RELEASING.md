@@ -19,9 +19,9 @@
 
 ## Developer ID and notarization
 
-The app is currently signed with an Apple Development certificate, so on another Mac it has to be opened with “Open Anyway” the first time.
+Right now the app is signed with an Apple Development certificate, so on another Mac people have to click "Open Anyway" the first time.
 
-With a “Developer ID Application” certificate, `build-app.sh` signs the app and the disk image with it automatically. For notarization, store the credentials once and pass the profile name:
+With a "Developer ID Application" certificate, `build-app.sh` signs the app and the disk image with it automatically. For notarization, store the credentials once and pass the profile name:
 
 ```bash
 xcrun notarytool store-credentials MacCleanupNotary
@@ -31,4 +31,4 @@ xcrun notarytool store-credentials MacCleanupNotary
 NOTARY_PROFILE=MacCleanupNotary ./scripts/build-app.sh
 ```
 
-After notarization, steps 2–3 of the Installation section in the README are no longer needed.
+Once the app is notarized, users can skip steps 2 and 3 of the Installation section in the README.
