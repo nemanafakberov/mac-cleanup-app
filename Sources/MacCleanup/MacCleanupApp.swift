@@ -6,7 +6,7 @@ struct MacCleanupApp: App {
     @State private var appState = AppState()
 
     init() {
-        // Без этого при запуске через swift run нет окна и фокуса
+        // Without this, launching through swift run gives no window and no focus
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }

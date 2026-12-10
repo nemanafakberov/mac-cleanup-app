@@ -133,7 +133,7 @@ final class KeyboardLockTests: XCTestCase {
             let controller = KeyboardLockController(blocker: FakeBlocker())
             released = controller
         }
-        // Подписки не держат контроллер, а после него уведомления ничего не ломают
+        // Subscriptions don't retain the controller, and notifications after it is gone break nothing
         XCTAssertNil(released)
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.willSleepNotification, object: nil)
     }
@@ -179,7 +179,7 @@ final class KeyboardLockTests: XCTestCase {
         controller.lock(seconds: 60)
 
         XCTAssertFalse(blocker.blocksPointer)
-        // Клавиатурный выход нужен только без мыши, иначе его легко нажать тряпкой
+        // The keyboard exit is needed only without a mouse, otherwise the cloth could press it easily
         controller.exitKeysChanged(true)
         time += 10
         controller.tick()
@@ -197,7 +197,7 @@ final class KeyboardLockTests: XCTestCase {
         controller.tick()
         XCTAssertTrue(controller.isLocked)
 
-        // Отпустили — отсчёт начинается заново
+        // Released: the countdown starts over
         controller.exitKeysChanged(false)
         controller.exitKeysChanged(true)
         time += 2

@@ -93,7 +93,7 @@ final class SafetyTests: XCTestCase {
         let result = await ShellRunner.run("/bin/cat", stdin: text, timeoutSeconds: 10)
         XCTAssertEqual(result.exitCode, 0)
         XCTAssertEqual(result.stdout.count, text.count)
-        // Процесс, не читающий stdin, не должен ронять приложение
+        // A process that doesn't read stdin must not crash the app
         let ignoring = await ShellRunner.run("/usr/bin/true", stdin: text)
         XCTAssertEqual(ignoring.exitCode, 0)
     }
@@ -124,7 +124,7 @@ final class SafetyTests: XCTestCase {
     }
 
     func testShellRunsManyCommandsInParallel() async {
-        // Раньше каждый запуск держал поток пула: сотня параллельных команд упиралась в число ядер
+        // Each run used to hold a pool thread: a hundred parallel commands were capped by the core count
         let start = Date()
         let codes = await withTaskGroup(of: Int32.self) { group in
             for _ in 0..<100 {
@@ -189,8 +189,8 @@ final class SafetyTests: XCTestCase {
         func reason(_ stderr: String) -> String {
             SafetyGuard.finderFailureReason(ShellOutput(exitCode: 1, stdout: "", stderr: stderr), fallback: fallback)
         }
-        XCTAssertTrue(reason("execution error: Not authorized to send Apple events to Finder. (-1743)").contains("Автоматизация"))
-        XCTAssertEqual(reason("execution error: User canceled. (-128)"), "удаление отменено")
+        XCTAssertTrue(reason("execution error: Not authorized to send Apple events to Finder. (-1743)").contains(L("Автоматизация", "Automation")))
+        XCTAssertEqual(reason("execution error: User canceled. (-128)"), L("удаление отменено", "deletion cancelled"))
         XCTAssertEqual(reason(""), fallback.localizedDescription)
     }
 

@@ -3,16 +3,16 @@ import ApplicationServices
 import Carbon.HIToolbox
 import Observation
 
-/// Системная часть блокировки. Отдельный протокол нужен, чтобы тесты не трогали настоящую клавиатуру.
+/// The system side of the lock. A separate protocol keeps tests away from the real keyboard.
 @MainActor
 protocol KeyboardBlocking: AnyObject {
     var isTrusted: Bool { get }
-    /// Другое приложение включило защищённый ввод: нажатия идут мимо перехвата.
+    /// Another app turned on secure input: keystrokes bypass the tap.
     var isSecureInputActive: Bool { get }
-    /// Показывает системный запрос «Универсального доступа».
+    /// Shows the system Accessibility prompt.
     func requestAccess()
-    /// Блокирует клавиатуру (а с `blockPointer` и трекпад с мышью) не дольше `duration` секунд.
-    /// `onExitKeys` — зажаты или отпущены обе клавиши ⌘. `onInterrupted` — macOS сама отключила перехват.
+    /// Locks the keyboard (and with `blockPointer` the trackpad and mouse) for at most `duration` seconds.
+    /// `onExitKeys`: both ⌘ keys were pressed or released. `onInterrupted`: macOS disabled the tap itself.
     func start(
         duration: TimeInterval,
         blockPointer: Bool,
@@ -22,23 +22,23 @@ protocol KeyboardBlocking: AnyObject {
     func stop()
 }
 
-/// Перехват событий ввода. Нажатия не сохраняются и никуда не передаются: событие отбрасывается
-/// по его типу. Единственное, что проверяется, — зажаты ли обе клавиши ⌘ (выход при заблокированном трекпаде).
+/// Input event tap. Keystrokes are never stored or sent anywhere: an event is dropped
+/// by its type. The only thing checked is whether both ⌘ keys are held (the exit when the trackpad is locked).
 @MainActor
 final class EventTapKeyboardBlocker: KeyboardBlocking {
-    /// NX_SYSDEFINED: через это событие приходят клавиши громкости, яркости и плеера.
+    /// NX_SYSDEFINED: volume, brightness and media keys arrive through this event.
     nonisolated static let systemDefinedType: UInt32 = 14
-    /// NX_SUBTYPE_AUX_CONTROL_BUTTONS. Другие подтипы пропускаются.
+    /// NX_SUBTYPE_AUX_CONTROL_BUTTONS. Other subtypes pass through.
     nonisolated static let mediaKeySubtype: Int16 = 8
     /// NX_SUBTYPE_AUX_MOUSE_BUTTONS
     nonisolated static let mouseButtonSubtype: Int16 = 7
-    /// Клики, движение, прокрутка и жесты. Числа — типы CGEvent и NSEvent.
+    /// Clicks, movement, scrolling and gestures. The numbers are CGEvent and NSEvent types.
     nonisolated static let pointerTypes: [UInt32] = [
-        1, 2, 3, 4, 5, 6, 7,        // левая и правая кнопки, движение, перетаскивание
-        18, 19, 20,                 // поворот, начало и конец жеста
-        22, 23, 24,                 // прокрутка, планшет
-        25, 26, 27,                 // прочие кнопки
-        29, 30, 31, 32, 34          // жест, масштаб, смахивание, двойной тап, сила нажатия
+        1, 2, 3, 4, 5, 6, 7,        // left and right buttons, movement, dragging
+        18, 19, 20,                 // rotation, gesture begin and end
+        22, 23, 24,                 // scrolling, tablet
+        25, 26, 27,                 // other buttons
+        29, 30, 31, 32, 34          // gesture, magnify, swipe, smart zoom, pressure
     ]
 
     private var tap: CFMachPort?
@@ -53,12 +53,12 @@ final class EventTapKeyboardBlocker: KeyboardBlocking {
     var isSecureInputActive: Bool { IsSecureEventInputEnabled() }
 
     func requestAccess() {
-        // Значение kAXTrustedCheckOptionPrompt
+        // Value of kAXTrustedCheckOptionPrompt
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
     }
 
-    /// Зажаты левая и правая ⌘ одновременно (биты NX_DEVICELCMDKEYMASK и NX_DEVICERCMDKEYMASK).
+    /// Left and right ⌘ held at once (bits NX_DEVICELCMDKEYMASK and NX_DEVICERCMDKEYMASK).
     nonisolated static func isExitCombo(flags: UInt64) -> Bool {
         flags & 0x18 == 0x18
     }
@@ -93,12 +93,12 @@ final class EventTapKeyboardBlocker: KeyboardBlocking {
         let callback: CGEventTapCallBack = { _, type, event, userInfo in
             guard let userInfo else { return Unmanaged.passUnretained(event) }
             let blocker = Unmanaged<EventTapKeyboardBlocker>.fromOpaque(userInfo).takeUnretainedValue()
-            // Источник добавлен в главный run loop, поэтому колбэк всегда на главном потоке
+            // The source is added to the main run loop, so the callback always runs on the main thread
             let suppress = MainActor.assumeIsolated { blocker.handle(type: type, event: event) }
             return suppress ? nil : Unmanaged.passUnretained(event)
         }
 
-        // Если приложение упадёт или будет убито, macOS уничтожит перехват вместе с процессом
+        // If the app crashes or is killed, macOS destroys the tap together with the process
         guard let port = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
@@ -138,12 +138,12 @@ final class EventTapKeyboardBlocker: KeyboardBlocking {
 
     private func handle(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            // Не включаем перехват обратно: при любом сбое клавиатура должна работать
+            // Don't re-enable the tap: after any failure the keyboard must work
             let interrupted = onInterrupted
             Task { @MainActor in interrupted?() }
             return false
         }
-        // Срок вышел, а таймер интерфейса почему-то не сработал — пропускаем ввод
+        // Time is up but the UI timer somehow didn't fire: let input through
         guard ProcessInfo.processInfo.systemUptime < deadline else { return false }
 
         let subtype = type.rawValue == Self.systemDefinedType
@@ -184,7 +184,7 @@ enum KeyboardUnlockReason: Equatable {
 final class KeyboardLockController {
     static let shared = KeyboardLockController(blocker: EventTapKeyboardBlocker())
     static let durations: [Int] = [30, 60, 120, 300]
-    /// Сколько держать обе ⌘, чтобы случайное касание тряпкой не разблокировало.
+    /// How long to hold both ⌘ keys, so a stray touch of the cloth doesn't unlock.
     static let exitHoldSeconds: TimeInterval = 3
 
     private(set) var isPointerBlocked = false
@@ -196,7 +196,7 @@ final class KeyboardLockController {
     private(set) var lastUnlockReason: KeyboardUnlockReason?
     private(set) var errorMessage: String?
 
-    /// Вызывается при блокировке и разблокировке: окно с кнопкой выхода.
+    /// Called on lock and unlock: the window with the exit button.
     @ObservationIgnored var onLockChange: (@MainActor (Bool) -> Void)?
 
     @ObservationIgnored private let blocker: KeyboardBlocking
@@ -241,7 +241,7 @@ final class KeyboardLockController {
             return
         }
 
-        // Без срока блокировки не бывает: значение всегда в пределах списка
+        // A lock always has a time limit: the value is always within the list
         let duration = min(max(seconds, Self.durations.first!), Self.durations.last!)
         let started = blocker.start(
             duration: TimeInterval(duration),
@@ -258,13 +258,13 @@ final class KeyboardLockController {
         remainingSeconds = duration
         isPointerBlocked = blockPointer
         isLocked = true
-        // Чтобы App Nap не задерживал таймер разблокировки
+        // So App Nap doesn't delay the unlock timer
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: L("Клавиатура заблокирована", "Keyboard is locked"))
 
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        // .common — таймер идёт и пока открыто меню или перетаскивается окно
+        // .common: the timer keeps running while a menu is open or a window is dragged
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
 
@@ -320,11 +320,11 @@ final class KeyboardLockController {
             (.default, NSApplication.willTerminateNotification, .appQuit),
             (workspace, NSWorkspace.willSleepNotification, .sleep),
             (workspace, NSWorkspace.screensDidSleepNotification, .sleep),
-            // Быстрое переключение пользователей
+            // Fast user switching
             (workspace, NSWorkspace.sessionDidResignActiveNotification, .interrupted)
         ]
         for (center, name, reason) in events {
-            // queue: nil — обработчик срабатывает сразу; при выходе из приложения ждать очереди уже некогда
+            // queue: nil runs the handler right away; when the app is quitting there is no time to wait for a queue
             subscriptions.add(center.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
                 MainActor.assumeIsolated { self?.unlock(reason) }
             }, in: center)
@@ -332,9 +332,9 @@ final class KeyboardLockController {
     }
 }
 
-/// Подписки на уведомления, которые снимаются вместе с владельцем.
-/// Отдельный класс без привязки к актору: его deinit может работать с подписками,
-/// а deinit контроллера на главном акторе до macOS 15.4 этого не может.
+/// Notification subscriptions that are removed together with their owner.
+/// A separate class not bound to an actor: its deinit can touch the subscriptions,
+/// while the main-actor controller's deinit can't before macOS 15.4.
 private final class NotificationSubscriptions {
     private var tokens: [(NotificationCenter, NSObjectProtocol)] = []
 

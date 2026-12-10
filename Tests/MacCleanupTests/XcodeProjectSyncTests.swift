@@ -1,8 +1,8 @@
 import Foundation
 import XCTest
 
-/// Приложение собирается из MacCleanup.xcodeproj, а тесты идут через Package.swift.
-/// Новый файл, добавленный только в одно из мест, ловится здесь.
+/// The app is built from MacCleanup.xcodeproj, while tests run through Package.swift.
+/// A new file added in only one of the two places is caught here.
 final class XcodeProjectSyncTests: XCTestCase {
     private let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
@@ -20,6 +20,6 @@ final class XcodeProjectSyncTests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(missing, [], "Добавьте эти файлы в MacCleanup.xcodeproj")
+        XCTAssertEqual(missing, [], "Add these files to MacCleanup.xcodeproj")
     }
 }

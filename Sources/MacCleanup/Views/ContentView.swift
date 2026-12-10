@@ -55,7 +55,7 @@ struct ContentView: View {
                 .background(AppTheme.cardBackground(scheme), in: Capsule())
                 .overlay(Capsule().strokeBorder(AppTheme.cardBorder(scheme), lineWidth: 1))
                 .padding(22)
-                // Выше нижней панели экранов, чтобы не закрывать кнопку действия
+                // Above the bottom bar of screens, so it doesn't cover the action button
                 .padding(.bottom, 52)
                 .transition(.opacity)
             }

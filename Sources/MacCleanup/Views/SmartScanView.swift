@@ -79,7 +79,7 @@ struct SmartScanView: View {
         }
     }
 
-    // MARK: - Очистка
+    // MARK: - Cleanup
 
     private var cleanupHeroCard: some View {
         DashboardCard {
@@ -133,7 +133,7 @@ struct SmartScanView: View {
         }
     }
 
-    // MARK: - Диск
+    // MARK: - Disk
 
     private var storageHeroCard: some View {
         DashboardCard {
@@ -197,7 +197,7 @@ struct SmartScanView: View {
         return AppTheme.brand(scheme)
     }
 
-    // MARK: - Нагрузка
+    // MARK: - Load
 
     private var livePulseCard: some View {
         let m = monitor.metrics
@@ -325,7 +325,7 @@ struct SmartScanView: View {
         return AppTheme.brand(scheme)
     }
 
-    // MARK: - Оборудование
+    // MARK: - Hardware
 
     private var hardwareCard: some View {
         let hw = monitor.hardware
@@ -372,7 +372,7 @@ struct SmartScanView: View {
         }
     }
 
-    // MARK: - История
+    // MARK: - History
 
     private struct DailyCleanupBar: Identifiable {
         let id: Date

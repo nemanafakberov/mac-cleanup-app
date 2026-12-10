@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum DuplicateScanner {
-    /// Отсев по размеру, затем по хэшу первых 8 КБ, затем по полному SHA-256.
+    /// Filter by size, then by a hash of the first 8 KB, then by full SHA-256.
     static func scan(roots: [String], minSizeBytes: Int64 = 1_048_576) async -> [DuplicateGroup] {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [
@@ -67,7 +67,7 @@ enum DuplicateScanner {
 
         var groups: [DuplicateGroup] = []
         for (hash, (size, files)) in byFullHash where files.count > 1 {
-            // Самая новая копия считается оригиналом
+            // The newest copy is treated as the original
             let sorted = files.sorted { $0.1 > $1.1 }
             let dupFiles = sorted.enumerated().map { idx, item in
                 DuplicateFile(

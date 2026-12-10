@@ -14,8 +14,8 @@ final class MacCleanupTests: XCTestCase {
         ]
 
         for path in forbidden {
-            XCTAssertThrowsError(try SafetyGuard.validatePath(path, policy: .trash), "Должен блокировать \(path)")
-            XCTAssertThrowsError(try SafetyGuard.validatePath(path, policy: .permanent), "Должен блокировать permanent \(path)")
+            XCTAssertThrowsError(try SafetyGuard.validatePath(path, policy: .trash), "Must block \(path)")
+            XCTAssertThrowsError(try SafetyGuard.validatePath(path, policy: .permanent), "Must block permanent \(path)")
         }
     }
 
@@ -27,9 +27,9 @@ final class MacCleanupTests: XCTestCase {
         let file = tmpDir.appendingPathComponent("sample.txt")
         try "hello".write(to: file, atomically: true, encoding: .utf8)
 
-        // В Корзину — разрешено
+        // To the Trash: allowed
         XCTAssertNoThrow(try SafetyGuard.validatePath(file.path, policy: .trash))
-        // Навсегда вне разрешённых кэш-корней — запрещено
+        // Permanently outside the allowed cache roots: forbidden
         XCTAssertThrowsError(try SafetyGuard.validatePath(file.path, policy: .permanent))
     }
 
@@ -107,7 +107,7 @@ final class MacCleanupTests: XCTestCase {
             XCTAssertEqual(summary.verdicts.count, 1)
             XCTAssertEqual(summary.verdicts.first?.riskLevel, .safe)
         case .failure(let err):
-            XCTFail("Неожиданная ошибка парсинга: \(err)")
+            XCTFail("Unexpected parse error: \(err)")
         }
     }
 

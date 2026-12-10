@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SpaceMapView: View {
     @Environment(AppState.self) private var state
-    @State private var selectedTab: Int = 0 // 0 — карта, 1 — сравнение снимков
+    @State private var selectedTab: Int = 0 // 0 is the map, 1 is snapshot comparison
     @State private var hoveredNode: DiskNode?
     @State private var olderSnapID: UUID?
     @State private var newerSnapID: UUID?
@@ -302,7 +302,7 @@ enum TreemapLayout {
             return
         }
 
-        // Рекурсивно делим на две примерно равные по размеру половины
+        // Recursively split into two halves of roughly equal size
         var running: Double = 0
         let half = total / 2.0
         var splitIndex = 0

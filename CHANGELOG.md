@@ -1,0 +1,28 @@
+# Changelog
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Changed
+- English is now the project's base language. The app still follows the system language (English or Russian).
+
+### Added
+- Screenshots, a Russian README, issue templates.
+
+## [1.0.0] — 2026-12-10
+
+First public release.
+
+### Added
+- Overview with a one-click Mac check, system load and cleanup history.
+- Cleanup of caches, logs, old downloads and the Trash, including Trash on external drives.
+- Large files, duplicates, disk map, app leftovers.
+- Privacy, macOS protection check, startup items, system tweaks, maintenance, updates.
+- App uninstaller that removes app data too.
+- Keyboard cleaning with a timed input lock.
+- AI assistant through Claude Code, Codex or Gemini CLI.
+- Menu bar monitor and command palette.
+
+[Unreleased]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/nemanafakberov/mac-cleanup-app/releases/tag/v1.0.0

@@ -33,7 +33,7 @@ enum AIAssistantEngine {
         return found
     }
 
-    /// Сводка для модели: только пути и размеры, содержимое файлов не читается.
+    /// Summary for the model: only paths and sizes, file contents are never read.
     static func buildMetadataSnapshot(
         disk: DiskUsageInfo,
         categories: [CleanupCategory],
@@ -41,7 +41,7 @@ enum AIAssistantEngine {
         topFolders: [DiskNode],
         largeFiles: [LargeFileItem]
     ) -> String {
-        // Личные папки не передаются; имя с переводом строки могло бы подделать строки сводки
+        // Private folders are not sent; a name with a line break could forge summary lines
         func shareable(_ path: String) -> Bool {
             !SafetyGuard.isPrivate(path) && path.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil
         }
@@ -170,7 +170,7 @@ enum AIAssistantEngine {
         }
     }
 
-    /// Удалить из ответа ИИ можно только то, что было в отправленной сводке.
+    /// Only what was in the sent summary can be deleted from the AI's reply.
     static func restrictToShared(_ verdicts: [AIVerdictItem], snapshot: String) -> [AIVerdictItem] {
         verdicts.map { verdict in
             var verdict = verdict
@@ -183,7 +183,7 @@ enum AIAssistantEngine {
         await ShellRunner.run(path, args: arguments(for: provider), stdin: prompt, timeoutSeconds: timeoutSeconds)
     }
 
-    /// Инструменты CLI отключены или только на чтение; запрос идёт через stdin и не виден в списке процессов.
+    /// CLI tools are disabled or read-only; the prompt goes through stdin and is not visible in the process list.
     static func arguments(for provider: AIProviderCLI) -> [String] {
         switch provider {
         case .claude:
@@ -195,7 +195,7 @@ enum AIAssistantEngine {
         }
     }
 
-    /// Берёт первый JSON-объект из ответа, даже если он обёрнут в текст или ```json.
+    /// Takes the first JSON object from the reply, even if it is wrapped in text or ```json.
     static func parseResponse(_ raw: String) -> Result<AIAnalysisSummary, Error> {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let jsonString = extractFirstJSONObject(from: trimmed),

@@ -43,7 +43,7 @@ struct SettingsView: View {
                                 .fixedSize()
                                 .onChange(of: language) { _, choice in
                                     AppLanguage.select(choice)
-                                    // Перезапуск нужен, только если видимый язык действительно меняется
+                                    // A restart is needed only if the visible language actually changes
                                     let willBeEnglish = AppLanguage.resolveIsEnglish(
                                         choice, preferred: AppLanguage.systemLanguages
                                     )
