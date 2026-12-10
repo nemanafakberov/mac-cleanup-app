@@ -1,7 +1,7 @@
 import Foundation
 
 enum LeftoversScanner {
-    /// Эти папки никогда не считаются остатками.
+    /// These folders are never treated as leftovers.
     private static let systemIgnorePrefixes: [String] = [
         "com.apple.",
         "apple",
@@ -36,7 +36,7 @@ enum LeftoversScanner {
         "go-build"
     ]
 
-    /// Служебные папки macOS без префикса com.apple. Только точные имена.
+    /// macOS service folders without the com.apple. prefix. Exact names only.
     private static let systemFolderNames: Set<String> = [
         "clouddocs",
         "default.store",
@@ -92,7 +92,7 @@ enum LeftoversScanner {
                 }
 
                 let size = DiskScanner.itemSize(at: url)
-                guard size >= 524_288 else { continue } // >= 512 КБ
+                guard size >= 524_288 else { continue } // >= 512 KB
 
                 results.append(LeftoverItem(
                     appName: prettifyName(rawName),
@@ -132,7 +132,7 @@ enum LeftoversScanner {
                 names.insert(normalizeToken(appName))
                 if let bundle = Bundle(url: item), let bid = bundle.bundleIdentifier {
                     bundleIDs.insert(bid.lowercased())
-                    // Части bundle ID тоже считаются именами: "tinyspeck", "slackmacgap"
+                    // Parts of a bundle ID count as names too: "tinyspeck", "slackmacgap"
                     for part in bid.lowercased().split(separator: ".") where part.count >= 4 {
                         if part != "com" && part != "org" && part != "net" && part != "app" && part != "mac" && part != "macos" {
                             names.insert(String(part))

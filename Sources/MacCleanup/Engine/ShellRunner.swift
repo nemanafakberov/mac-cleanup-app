@@ -40,7 +40,7 @@ enum ShellRunner {
         return nil
     }
 
-    /// Запускает программу и ждёт её, не занимая поток. Отмена задачи останавливает программу.
+    /// Runs a program and waits for it without holding a thread. Cancelling the task stops the program.
     static func run(_ executablePath: String, args: [String] = [], stdin: String? = nil, timeoutSeconds: TimeInterval = 30) async -> ShellOutput {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executablePath)
@@ -63,7 +63,7 @@ enum ShellRunner {
             process.standardInput = FileHandle.nullDevice
         }
 
-        // Читаем параллельно с работой процесса, иначе большой объём забивает буфер канала
+        // Read while the process runs, otherwise large output fills the pipe buffer
         let drained = DispatchGroup()
         let output = PipeBuffer(outPipe, group: drained)
         let errors = PipeBuffer(errPipe, group: drained)
@@ -85,9 +85,9 @@ enum ShellRunner {
                             run.finish(ShellOutput(exitCode: status, stdout: output.text, stderr: errors.text))
                         }
                     }
-                    // Ждём, пока каналы дочитаются, но не блокируя поток. Дочерние процессы
-                    // могут держать канал открытым, поэтому через 2 с завершаем с тем, что есть.
-                    // finish срабатывает один раз: какой вызов первый, тот и считается
+                    // Wait for the pipes to drain without blocking a thread. Child processes
+                    // may keep a pipe open, so after 2 s finish with whatever was read.
+                    // finish runs once: whichever call comes first wins
                     drained.notify(queue: .global(), execute: complete)
                     DispatchQueue.global().asyncAfter(deadline: .now() + 2, execute: complete)
                 }
@@ -103,7 +103,7 @@ enum ShellRunner {
 
                 if let stdin, let inPipe {
                     let writer = inPipe.fileHandleForWriting
-                    // Процесс может выйти, не дочитав: нужна ошибка записи, а не SIGPIPE
+                    // The process may exit without reading everything: we want a write error, not SIGPIPE
                     _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
                     DispatchQueue.global().async {
                         try? writer.write(contentsOf: Data(stdin.utf8))
@@ -121,7 +121,7 @@ enum ShellRunner {
     }
 }
 
-/// Процесс и продолжение, которое нужно возобновить ровно один раз. Всё общее состояние под замком.
+/// The process and the continuation that must be resumed exactly once. All shared state is behind a lock.
 private final class ProcessRun: @unchecked Sendable {
     private let process: Process
     private let lock = NSLock()
@@ -146,10 +146,10 @@ private final class ProcessRun: @unchecked Sendable {
         }
     }
 
-    /// Сначала просим завершиться, через полсекунды — SIGKILL.
+    /// Ask the process to exit first, SIGKILL half a second later.
     func stop(becauseOfTimeout: Bool) {
         let pid: pid_t? = lock.withLock {
-            // terminate() у незапущенного процесса бросает исключение
+            // terminate() on a process that never launched throws an exception
             guard launched, process.isRunning else { return nil }
             if becauseOfTimeout { didTimeOut = true }
             process.terminate()
@@ -193,7 +193,7 @@ private final class PipeBuffer: @unchecked Sendable {
         }
     }
 
-    /// Конец данных или процесс не запустился: больше не читаем.
+    /// End of data or the process never launched: stop reading.
     func close() {
         let wasOpen = lock.withLock {
             defer { isOpen = false }

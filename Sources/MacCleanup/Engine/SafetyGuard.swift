@@ -32,7 +32,7 @@ enum SafetyGuard {
         FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
     }
 
-    /// Эти пути и их родителей удалять нельзя.
+    /// These paths and their parents can never be deleted.
     static var protectedExactPaths: Set<String> {
         let home = homePath
         return [
@@ -69,7 +69,7 @@ enum SafetyGuard {
         ]
     }
 
-    /// Префиксы, внутри которых удаление запрещено всегда (секреты, почта, сообщения, iCloud, системные файлы).
+    /// Prefixes inside which deletion is always forbidden (secrets, mail, messages, iCloud, system files).
     static var protectedPrefixes: [String] {
         let home = homePath
         return [
@@ -101,7 +101,7 @@ enum SafetyGuard {
         ]
     }
 
-    /// Корни, внутри которых разрешено прямое (без Корзины) удаление кэшей и логов.
+    /// Roots inside which caches and logs may be deleted directly, bypassing the Trash.
     static var allowedPermanentRoots: [String] {
         let home = homePath
         return [
@@ -154,7 +154,7 @@ enum SafetyGuard {
         ] + externalTrashFolders().map { $0 + "/" }
     }
 
-    /// Корзины текущего пользователя на подключённых дисках: /Volumes/<диск>/.Trashes/<uid>.
+    /// The current user's Trash folders on mounted drives: /Volumes/<drive>/.Trashes/<uid>.
     static func externalTrashFolders() -> [String] {
         let volumes = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
         var isDirectory: ObjCBool = false
@@ -162,7 +162,7 @@ enum SafetyGuard {
             .filter { FileManager.default.fileExists(atPath: $0, isDirectory: &isDirectory) && isDirectory.boolValue }
     }
 
-    /// Только диски в /Volumes: у загрузочного корзина в домашней папке.
+    /// Only drives in /Volumes: the startup disk keeps its Trash in the home folder.
     static func trashFolders(volumes: [String], uid: uid_t) -> [String] {
         volumes
             .map(trimmingSlash)
@@ -170,10 +170,10 @@ enum SafetyGuard {
             .map { "\($0)/.Trashes/\(uid)" }
     }
 
-    /// Проверяет, безопасно ли трогать указанный путь при заданной политике удаления.
+    /// Checks whether the path is safe to touch under the given deletion policy.
     static func validatePath(_ rawPath: String, policy: DeletionPolicy) throws -> URL {
         let expanded = (rawPath as NSString).expandingTildeInPath
-        // Относительный или пустой путь разрешился бы от текущей папки процесса
+        // A relative or empty path would resolve against the process's current folder
         guard expanded.hasPrefix("/") else {
             throw SafetyError.forbiddenPath(rawPath)
         }
@@ -194,7 +194,7 @@ enum SafetyGuard {
             throw SafetyError.symlinkNotAllowed(path)
         }
 
-        // Ссылка может стоять выше по пути, поэтому проверяем и настоящее расположение
+        // A symlink may sit higher up the path, so check the real location too
         let real = (realPath(url.deletingLastPathComponent().path) as NSString)
             .appendingPathComponent(url.lastPathComponent)
         if isProtected(real) {
@@ -212,9 +212,9 @@ enum SafetyGuard {
         return url
     }
 
-    /// Секреты, почта и прочие личные данные: не удаляются и не передаются в ИИ.
+    /// Secrets, mail and other personal data: never deleted and never sent to the AI.
     static func isPrivate(_ path: String) -> Bool {
-        // Регистр не учитываем: APFS по умолчанию его не различает
+        // Ignore case: APFS is case-insensitive by default
         let p = path.lowercased()
         return protectedPrefixes.contains { prefix in
             let q = trimmingSlash(prefix.lowercased())
@@ -226,9 +226,9 @@ enum SafetyGuard {
         if isPrivate(path) { return true }
         let p = path.lowercased()
         let all = protectedExactPaths.union(protectedPrefixes).map { trimmingSlash($0.lowercased()) }
-        // Сам защищённый путь или папка, внутри которой он лежит
+        // The protected path itself or a folder that contains it
         if p == "/" || all.contains(where: { $0 == p || $0.hasPrefix(p + "/") }) { return true }
-        // Целый диск или чужая домашняя папка
+        // A whole drive or another user's home folder
         let parent = (p as NSString).deletingLastPathComponent
         if parent == "/volumes" || parent == "/users" { return true }
         let trash = homePath.lowercased() + "/.trash/"
@@ -252,8 +252,8 @@ enum SafetyGuard {
         return String(cString: resolved)
     }
 
-    /// Удаляет элементы с соблюдением политики (в Корзину или напрямую для кэшей).
-    /// Асинхронная, чтобы удаление больших папок и ожидание Finder не держали главный поток.
+    /// Deletes items according to the policy (to the Trash, or directly for caches).
+    /// Async so deleting large folders and waiting for Finder never block the main thread.
     static func delete(paths: [(path: String, size: Int64)], policy: DeletionPolicy) async -> DeletionResult {
         let fm = FileManager.default
         let selfAppPath = Bundle.main.bundleURL.standardizedFileURL.path
@@ -266,7 +266,7 @@ enum SafetyGuard {
                 let url = try validatePath(item.path, policy: policy)
                 let path = url.path
 
-                // Не удаляем папку, внутри которой запущен сам MacCleanup (например, из Xcode DerivedData)
+                // Don't delete the folder MacCleanup itself runs from (for example, Xcode DerivedData)
                 if selfAppPath.hasPrefix(path + "/") || selfAppPath == path {
                     if policy == .permanent {
                         let subRes = deleteChildren(of: url, skippingAncestorOf: selfAppPath)
@@ -286,8 +286,8 @@ enum SafetyGuard {
                     do {
                         try fm.trashItem(at: url, resultingItemURL: &resultingURL)
                     } catch {
-                        // Приложения из App Store принадлежат root: переносит Finder, он спросит пароль
-                        // Время с запасом: пользователь может вводить пароль
+                        // App Store apps are owned by root: Finder moves them and asks for a password
+                        // Generous timeout: the user may be typing the password
                         let res = await ShellRunner.run("/usr/bin/osascript", args: finderTrashArguments(for: path), timeoutSeconds: 180)
                         if res.exitCode != 0 {
                             throw SafetyError.operationFailed(url.lastPathComponent, finderFailureReason(res, fallback: error))
@@ -336,11 +336,11 @@ enum SafetyGuard {
         return details.isEmpty ? fallback.localizedDescription : details
     }
 
-    /// Путь передаётся аргументом и не становится частью текста скрипта.
+    /// The path is passed as an argument and never becomes part of the script text.
     static func finderTrashArguments(for path: String) -> [String] {
         [
             "-e", "on run argv",
-            // Имя переменной не должно совпадать со словами Finder (например, target)
+            // The variable name must not clash with Finder terms (such as target)
             "-e", "set itemToTrash to (POSIX file (item 1 of argv)) as alias",
             "-e", "tell application \"Finder\" to delete itemToTrash",
             "-e", "end run",
@@ -376,11 +376,11 @@ enum SafetyGuard {
         return DeletionResult(freedBytes: freed, succeededCount: count, failures: failures)
     }
 
-    /// Есть ли полный доступ к диску: пробуем прочитать то, что без него закрыто.
+    /// Whether Full Disk Access is granted: try to read something that is closed without it.
     static func hasFullDiskAccess() -> Bool {
         let fm = FileManager.default
 
-        // 1. Системная база TCC
+        // 1. System TCC database
         let tccDB = "/Library/Application Support/com.apple.TCC/TCC.db"
         let fd = open(tccDB, O_RDONLY)
         if fd >= 0 {
@@ -388,7 +388,7 @@ enum SafetyGuard {
             return true
         }
 
-        // 2. Пользовательские TCC-защищённые папки
+        // 2. User TCC-protected folders
         let protectedDirs = [
             "\(homePath)/Library/Safari",
             "\(homePath)/Library/Mail",
@@ -401,7 +401,7 @@ enum SafetyGuard {
             }
         }
 
-        // 3. Закладки и история Safari
+        // 3. Safari bookmarks and history
         let safariPlist = "\(homePath)/Library/Safari/Bookmarks.plist"
         let sfd = open(safariPlist, O_RDONLY)
         if sfd >= 0 {
@@ -412,13 +412,13 @@ enum SafetyGuard {
         return false
     }
 
-    /// Показывает этот .app в Finder, чтобы перетащить его в список «Полный доступ к диску».
+    /// Reveals this .app in Finder so it can be dragged into the Full Disk Access list.
     @MainActor
     static func revealCurrentAppInFinder() {
         NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
     }
 
-    /// Открывает раздел «Полный доступ к диску» в Системных настройках.
+    /// Opens Full Disk Access in System Settings.
     @MainActor
     static func openFullDiskAccessSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
@@ -426,7 +426,7 @@ enum SafetyGuard {
         }
     }
 
-    /// Показывает файл или папку в Finder.
+    /// Reveals a file or folder in Finder.
     @MainActor
     static func revealInFinder(_ path: String) {
         let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
@@ -434,7 +434,7 @@ enum SafetyGuard {
     }
 }
 
-// MARK: - Persistent Keep List (исключения пользователя)
+// MARK: - Persistent Keep List (user exclusions)
 
 actor KeepListStore {
     static let shared = KeepListStore()

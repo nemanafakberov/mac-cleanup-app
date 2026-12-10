@@ -11,7 +11,7 @@ extension Color {
     }
 }
 
-/// Монохромная матовая палитра; цветом выделяются только состояния.
+/// A monochrome matte palette; color marks states only.
 enum AppTheme {
     static func brand(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(hex: 0xFAFAFA) : Color(hex: 0x18181B)

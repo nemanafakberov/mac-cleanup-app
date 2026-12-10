@@ -326,11 +326,11 @@
 			};
 			buildConfigurationList = 3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "MacCleanup" */;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = ru;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				ru,
 				en,
+				ru,
 				Base,
 			);
 			mainGroup = ADCF10F76EBF2A74473E9DC4;

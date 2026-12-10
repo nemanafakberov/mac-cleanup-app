@@ -32,8 +32,8 @@ enum CleanupScanner {
         }
     }
 
-    /// Homebrew, Chrome и другие лежат внутри ~/Library/Caches и имеют свои категории:
-    /// из общей их убираем, чтобы не считать дважды.
+    /// Homebrew, Chrome and others live inside ~/Library/Caches and have their own categories:
+    /// remove them from the general one so they aren't counted twice.
     static func removingOverlaps(_ categories: [CleanupCategory]) -> [CleanupCategory] {
         let claimed = categories.filter { $0.id != "user_caches" }.flatMap { $0.entries.map(\.path) }
         return categories.compactMap { category in
@@ -46,7 +46,7 @@ enum CleanupScanner {
         }
     }
 
-    // MARK: - Категории
+    // MARK: - Categories
 
     private static func scanUserCaches(home: String) -> CleanupCategory {
         CleanupCategory(
@@ -60,7 +60,7 @@ enum CleanupScanner {
         )
     }
 
-    /// Только пересоздаваемые подпапки: сессии и настройки лежат рядом и не трогаются.
+    /// Only regenerable subfolders: sessions and settings sit next to them and are left alone.
     private static func scanElectronAndAppCaches(home: String) -> CleanupCategory {
         let appSupport = "\(home)/Library/Application Support"
         let targets: [(String, String)] = [
@@ -97,8 +97,8 @@ enum CleanupScanner {
 
     private static func scanAICaches(home: String) -> CleanupCategory {
         let appSupport = "\(home)/Library/Application Support"
-        // Третье значение — отмечать ли по умолчанию. В кэше HuggingFace лежат скачанные модели:
-        // они большие, и перекачивать их долго
+        // The third value says whether it is selected by default. The HuggingFace cache holds downloaded models:
+        // they are large and slow to download again
         let targets: [(String, String, Bool)] = [
             ("Claude Desktop — Cache", "\(appSupport)/Claude/Cache", true),
             ("Claude Desktop — Code Cache", "\(appSupport)/Claude/Code Cache", true),
@@ -154,7 +154,7 @@ enum CleanupScanner {
     }
 
     private static func scanDeveloperCaches(home: String) -> CleanupCategory {
-        // Третье значение — отмечать ли по умолчанию
+        // The third value says whether it is selected by default
         let targets: [(String, String, Bool)] = [
             ("Xcode DerivedData", "\(home)/Library/Developer/Xcode/DerivedData", true),
             ("Xcode iOS DeviceSupport", "\(home)/Library/Developer/Xcode/iOS DeviceSupport", false),
@@ -182,7 +182,7 @@ enum CleanupScanner {
         )
     }
 
-    /// Ничего не отмечено и всё идёт в Корзину: решает пользователь.
+    /// Nothing is selected and everything goes to the Trash: the user decides.
     private static func scanDeveloperLeftovers(home: String) -> CleanupCategory {
         CleanupCategory(
             id: "dev_leftovers",
@@ -200,7 +200,7 @@ enum CleanupScanner {
         abandonedDockerInstall(home: home, now: now) + oldXcodeAgents(home: home) + swiftBuildFolders(home: home)
     }
 
-    /// Свежую папку не трогаем: установка может ещё идти.
+    /// A fresh folder is left alone: the install may still be running.
     private static func abandonedDockerInstall(home: String, now: Date) -> [(name: String, path: String)] {
         let path = "\(home)/Library/Application Support/com.docker.install/in_progress"
         let attributes = try? FileManager.default.attributesOfItem(atPath: path)
@@ -209,7 +209,7 @@ enum CleanupScanner {
         return [(L("Незавершённая установка Docker", "Unfinished Docker install"), path)]
     }
 
-    /// Все версии каждого агента, кроме самой новой.
+    /// Every version of each agent except the newest.
     private static func oldXcodeAgents(home: String) -> [(name: String, path: String)] {
         let base = "\(home)/Library/Developer/Xcode/CodingAssistant/Agents"
         return subfolders(of: base).flatMap { agent -> [(name: String, path: String)] in
@@ -222,7 +222,7 @@ enum CleanupScanner {
         }
     }
 
-    /// Папки .build рядом с Package.swift в обычных местах для проектов.
+    /// .build folders next to Package.swift in the usual project locations.
     private static func swiftBuildFolders(home: String) -> [(name: String, path: String)] {
         let fm = FileManager.default
         var found: [(name: String, path: String)] = []
@@ -241,7 +241,7 @@ enum CleanupScanner {
         return found
     }
 
-    /// Имена настоящих папок внутри, без симлинков.
+    /// Names of real folders inside, without symlinks.
     private static func subfolders(of directory: String) -> [String] {
         let fm = FileManager.default
         return ((try? fm.contentsOfDirectory(atPath: directory)) ?? []).filter { name in
@@ -253,7 +253,7 @@ enum CleanupScanner {
     private static func scanOldDownloads(home: String, olderThanDays: Int) -> CleanupCategory {
         let cutoff = Calendar.current.date(byAdding: .day, value: -olderThanDays, to: Date()) ?? Date()
         let entries = contents(of: "\(home)/Downloads", minSize: 1_048_576, preselected: false) { url in
-            // Дата доступа ненадёжна: её меняют Spotlight и Quick Look. Берём, когда файл попал в Загрузки
+            // The access date is unreliable: Spotlight and Quick Look change it. Use when the file landed in Downloads
             let values = try? url.resourceValues(forKeys: [.addedToDirectoryDateKey, .contentModificationDateKey])
             return (values?.addedToDirectoryDate ?? values?.contentModificationDate ?? Date()) < cutoff
         }
@@ -280,11 +280,11 @@ enum CleanupScanner {
         )
     }
 
-    /// Корзина в домашней папке и на подключённых дисках; у файлов с внешнего диска в названии его имя.
+    /// Trash in the home folder and on mounted drives; items from an external drive carry its name.
     private static func trashEntries(home: String) -> [CleanupEntry] {
         var entries = contents(of: "\(home)/.Trash", minSize: 1, preselected: false, includeHidden: true)
         for folder in SafetyGuard.externalTrashFolders() {
-            // /Volumes/<диск>/.Trashes/<uid>
+            // /Volumes/<drive>/.Trashes/<uid>
             let volume = URL(fileURLWithPath: folder).deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
             entries += contents(of: folder, minSize: 1, preselected: false, includeHidden: true).map {
                 CleanupEntry(name: "\($0.name) — \(volume)", path: $0.path, size: $0.size, isSelected: false)
@@ -293,9 +293,9 @@ enum CleanupScanner {
         return entries.sorted { $0.size > $1.size }
     }
 
-    // MARK: - Сбор элементов
+    // MARK: - Collecting entries
 
-    /// Всё содержимое папки не меньше `minSize`, без симлинков, по убыванию размера.
+    /// Everything in the folder of at least `minSize`, without symlinks, largest first.
     private static func contents(
         of directory: String,
         minSize: Int64,
@@ -321,7 +321,7 @@ enum CleanupScanner {
         return entries.sorted { $0.size > $1.size }
     }
 
-    /// Те из перечисленных путей, что существуют и не меньше `minSize`.
+    /// Those of the listed paths that exist and are at least `minSize`.
     private static func existing(_ targets: [(String, String, Bool)], minSize: Int64) -> [CleanupEntry] {
         var entries: [CleanupEntry] = []
         for (name, path, preselected) in targets where FileManager.default.fileExists(atPath: path) {

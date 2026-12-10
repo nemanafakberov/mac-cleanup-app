@@ -12,7 +12,7 @@ enum OptimizerCategory: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum TweakValueType: Sendable {
-    case bool(onValue: Bool) // значение ключа, когда твик включён; false — инвертированный ключ
+    case bool(onValue: Bool) // key value when the tweak is on; false means an inverted key
     case string(on: String, off: String)
     case float(on: Double, off: Double)
     case int(on: Int, off: Int)
@@ -70,7 +70,7 @@ struct SystemTweakState: Identifiable, Sendable {
 
 enum SystemOptimizer {
     static let catalog: [SystemTweak] = [
-        // MARK: - Finder & Продуктивность
+        // MARK: - Finder & Productivity
         SystemTweak(
             id: "finder_ext",
             title: L("Показывать все расширения файлов", "Show all file extensions"),
@@ -198,7 +198,7 @@ enum SystemOptimizer {
             valueType: .int(on: 0, off: 1)
         ),
 
-        // MARK: - Хранилище
+        // MARK: - Storage
         SystemTweak(
             id: "dsstore_net",
             title: L("Не создавать .DS_Store на сетевых дисках", "Don’t create .DS_Store on network drives"),
@@ -240,7 +240,7 @@ enum SystemOptimizer {
             valueType: .bool(onValue: true)
         ),
 
-        // MARK: - Производительность и Dock
+        // MARK: - Performance and Dock
         SystemTweak(
             id: "finder_no_anim",
             title: L("Уменьшить анимации Finder", "Reduce Finder animations"),
@@ -310,7 +310,7 @@ enum SystemOptimizer {
             valueType: .bool(onValue: false)
         ),
 
-        // MARK: - Внешний вид
+        // MARK: - Appearance
         SystemTweak(
             id: "dock_autohide",
             title: L("Автоматически скрывать Dock", "Hide the Dock automatically"),
@@ -382,7 +382,7 @@ enum SystemOptimizer {
             restart: .systemUIServer
         ),
 
-        // MARK: - Конфиденциальность и ввод
+        // MARK: - Privacy and input
         SystemTweak(
             id: "apple_no_ads",
             title: L("Отключить персонализированную рекламу Apple", "Turn off Apple personalized ads"),

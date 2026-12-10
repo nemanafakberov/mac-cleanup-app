@@ -1,7 +1,7 @@
 import Foundation
 
 enum DiskScanner {
-    /// Занятое на диске место (allocated size), симлинки не раскрываются.
+    /// Space taken on disk (allocated size); symlinks are not followed.
     static func itemSize(at url: URL) -> Int64 {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [
@@ -31,8 +31,8 @@ enum DiskScanner {
             return 0
         }
 
-        // Перебираем все файлы, включая скрытые; симлинки пропускаем без skipDescendants(),
-        // т.к. вызов skipDescendants() на симлинке в NSDirectoryEnumerator пропускает всю родительскую папку.
+        // Walk all files, hidden ones included; skip symlinks without skipDescendants(),
+        // because calling skipDescendants() on a symlink in NSDirectoryEnumerator skips the whole parent folder.
         for case let fileURL as URL in enumerator {
             guard let rv = try? fileURL.resourceValues(forKeys: keys) else { continue }
             if rv.isSymbolicLink == true {
@@ -80,7 +80,7 @@ enum DiskScanner {
 
         let children: [DiskNode] = await withTaskGroup(of: DiskNode?.self) { group in
             for childURL in contents {
-                // Системные точки монтирования
+                // System mount points
                 if childURL.path == "/Volumes" || childURL.path == "/System/Volumes" { continue }
                 group.addTask {
                     await buildNode(url: childURL, depth: depth + 1, maxDepth: maxDepth)
@@ -116,7 +116,7 @@ enum DiskScanner {
         return markers.contains { lower.contains($0) }
     }
 
-    /// Внутренности репозитория git и база Telegram: удаление одного файла портит всё хранилище.
+    /// Internals of a git repository and the Telegram database: deleting a single file corrupts the whole store.
     private static func isInternalStorage(_ url: URL) -> Bool {
         if url.lastPathComponent == ".git" { return true }
         return url.lastPathComponent == "db" && url.path.contains("keepcoder.Telegram")
@@ -144,7 +144,7 @@ enum DiskScanner {
             "\(rootPath)/Library/Mobile Documents",
             "\(rootPath)/Library/CloudStorage",
             "\(rootPath)/Pictures/Photos Library.photoslibrary",
-            // Уже удалённое, индексы Spotlight и сессия Telegram Desktop
+            // Already deleted items, Spotlight indexes and the Telegram Desktop session
             "\(rootPath)/.Trash",
             "\(rootPath)/Library/Metadata",
             "\(rootPath)/Library/Application Support/Telegram Desktop/tdata"

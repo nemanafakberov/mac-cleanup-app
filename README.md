@@ -1,87 +1,105 @@
+<div align="center">
+
+<img src="Resources/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" height="128" alt="MacCleanup icon">
+
 # MacCleanup
 
-Приложение для macOS 14+ на SwiftUI: показывает, что занимает место на диске, и помогает это удалить.
+**See what takes up space on your Mac and remove it safely.**
 
-## Что умеет
+[![Release](https://img.shields.io/github/v/release/nemanafakberov/mac-cleanup-app)](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest)
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](#installation)
+[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Package.swift)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-- **Обзор** — проверка Mac одной кнопкой (`⌘R`), очистка кэшей и логов, нагрузка, история очисток.
-- **Очистка** — кэши приложений, браузеров и инструментов разработки, логи, старые загрузки, Корзина.
-- **Крупные файлы** и **дубликаты** (сравнение по SHA-256).
-- **Карта диска** — treemap домашней папки и сравнение снимков: что выросло.
-- **Остатки программ** — папки в `~/Library` без установленного приложения.
-- **Конфиденциальность** — история браузеров и zsh, буфер обмена.
-- **Защита macOS** — SIP, Gatekeeper, FileVault, брандмауэр, XProtect, расширения Chrome.
-- **Удаление приложений** вместе с их данными.
-- **Автозагрузка**, **настройки системы** (Finder, Dock, ввод), **техобслуживание**, **обновления** (macOS, Homebrew, Java).
-- **Чистка клавиатуры** — на время блокирует ввод с клавиатуры, чтобы её протереть. Мышь работает, а блокировка снимается кнопкой; по желанию можно заблокировать и трекпад, тогда выход — удерживать обе ⌘ три секунды. В любом случае блокировка снимается по таймеру (30 секунд — 5 минут), при сне и выходе из приложения. Кнопку Touch ID заблокировать нельзя. Нужен «Универсальный доступ», нажатия не записываются.
-- **ИИ-ассистент** — разбирает диск через установленный Claude Code, Codex или Gemini CLI. Перед первым запуском спрашивает согласие: разработчику CLI отправляются пути, имена и размеры файлов и ваш вопрос.
+[**Download**](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest) · [Installation](#installation) · [Features](#features) · [Building](#building) · [Русский](README.ru.md)
 
-Ещё есть монитор в строке меню и палитра команд (`⌘K`).
+<img src="docs/screenshots/overview.png" alt="Overview: space to free, free disk space, system load and cleanup history" width="860">
 
-## Что удаляется навсегда
+<sub>The app follows your system language: English or Russian.</sub>
 
-Кэши, логи, содержимое Корзины (и корзин подключённых дисков), история zsh и буфер обмена. Остальное удаляемое переносится в Корзину. Проверки путей перед удалением — в `Sources/MacCleanup/Engine/SafetyGuard.swift`.
+</div>
 
-## Установка
+## Features
 
-1. Скачайте `MacCleanup-<версия>.zip` со страницы [Releases](../../releases), распакуйте и перенесите `MacCleanup.app` в «Программы».
-2. Откройте приложение. macOS скажет, что не может проверить разработчика, — нажмите «Готово».
-3. Откройте «Системные настройки» → «Конфиденциальность и безопасность», внизу у сообщения о MacCleanup нажмите «Всё равно открыть» и подтвердите паролем.
-4. Для полной проверки выдайте MacCleanup «Полный доступ к диску», а для чистки клавиатуры — «Универсальный доступ». Приложение подскажет, где это сделать.
+### 🗄 Storage
+- **Overview** — one-click Mac check (`⌘R`): how much can be freed, free space, system load, cleanup history.
+- **Cleanup** — caches of apps, browsers, Electron apps and developer tools, logs, old downloads, Trash (including Trash on external drives).
+- **Large Files** and **Duplicates** — duplicates are compared by SHA-256, and one copy is always kept.
+- **Disk Map** — a treemap of your home folder and snapshot comparison: what has grown since last time.
 
-Нужна macOS 14 или новее. Шаги 2–3 нужны, потому что приложение не нотаризовано Apple.
+### 🛡 Security
+- **App Leftovers** — folders in `~/Library` whose app is no longer installed.
+- **Privacy** — browser and zsh history, clipboard.
+- **macOS Protection** — SIP, Gatekeeper, FileVault, firewall, XProtect, Chrome extensions, and what changed since the last check.
 
-> **Важно.** MacCleanup удаляет файлы, часть из них — навсегда (см. выше). Перед очисткой смотрите, что отмечено, и держите резервную копию Time Machine. Приложение распространяется «как есть», без каких-либо гарантий (см. [LICENSE](LICENSE)).
+### ⚙️ System
+- **Uninstaller** removes apps together with their data. Game worlds, projects and IDE settings are shown but never selected automatically.
+- **Startup Items**, **System Tweaks** (Finder, Dock, input), **Maintenance**, **Updates** (macOS, Homebrew, Java).
+- **Keyboard Cleaning** — temporarily locks the keyboard so you can wipe it. The lock always ends on a timer (30 seconds to 5 minutes), on sleep and when the app quits; keystrokes are never recorded.
 
-## Сборка
+### ✨ AI Assistant
+Analyzes your disk through an already installed Claude Code, Codex or Gemini CLI. It asks for consent first: only file paths, names, sizes and your question are sent to the CLI, never file contents. Secrets, mail and messages are never sent.
 
-Нужны macOS 14+ и Xcode с Swift 6. В проекте указана команда разработчика автора. Чтобы собрать со своей, откройте `MacCleanup.xcodeproj` → цель MacCleanup → Signing & Capabilities и выберите свою команду или передайте её скрипту:
+There is also a load monitor in the menu bar and a command palette (`⌘K`).
 
-```bash
-DEVELOPMENT_TEAM=<ваш Team ID> ./scripts/build-app.sh
-```
+<table>
+  <tr>
+    <td><img src="docs/screenshots/cleanup.png" alt="Cleanup: cache and log categories with sizes"></td>
+    <td><img src="docs/screenshots/optimizer.png" alt="System Tweaks: toggles for Finder and macOS settings"></td>
+  </tr>
+  <tr>
+    <td align="center">Cleanup</td>
+    <td align="center">System Tweaks</td>
+  </tr>
+</table>
 
+## Deletion safety
 
-Собрать и поставить в `/Applications`:
+- Only caches, logs, Trash contents, zsh history and the clipboard are deleted **permanently**. Everything else goes to the Trash, so you can restore it.
+- SSH and GPG keys, cloud credentials, Mail, Messages, Calendar, iCloud Drive and the Photos library are protected together with their contents and can't be deleted even by mistake.
+- System folders, your home folder, `~/Library`, `~/Documents`, `~/Desktop` and other standard folders can't be deleted as a whole.
+- Symbolic links are never deleted, and paths are checked with links higher up the tree resolved.
 
-```bash
-./scripts/install-app.sh
-```
+All checks live in [`SafetyGuard.swift`](Sources/MacCleanup/Engine/SafetyGuard.swift) and are covered by tests.
 
-Собрать в `dist/` без установки:
+## Installation
+
+1. Download `MacCleanup-<version>.zip` from [Releases](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest), unzip it and move `MacCleanup.app` to Applications.
+2. Open the app. macOS will say it can't verify the developer — click “Done”.
+3. Open System Settings → Privacy & Security, scroll down to the message about MacCleanup, click “Open Anyway” and confirm with your password.
+4. For a full check, give MacCleanup Full Disk Access; for keyboard cleaning, give it Accessibility access. The app shows where to do this.
+
+Requires macOS 14 or later. Steps 2–3 are needed because the app is not notarized by Apple.
+
+> [!WARNING]
+> MacCleanup deletes files, some of them permanently. Review what is selected before cleaning and keep a Time Machine backup. The app is provided “as is”, without warranty of any kind (see [LICENSE](LICENSE)).
+
+## Building
+
+Requires macOS 14+ and Xcode with Swift 6.
 
 ```bash
 ./scripts/build-app.sh
 ```
 
-Приложение собирается из `MacCleanup.xcodeproj`, тесты можно гонять и через Xcode, и через Swift Package:
+The app and a release archive appear in `dist/`. To install straight into Applications, run `./scripts/install-app.sh`.
+
+The project uses the author's development team. Pick your own in Xcode (MacCleanup target → Signing & Capabilities) or pass it to the script:
+
+```bash
+DEVELOPMENT_TEAM=<your Team ID> ./scripts/build-app.sh
+```
+
+Tests run both in Xcode and through Swift Package:
 
 ```bash
 swift test
 ```
 
-Новый `.swift`-файл нужно добавить в Xcode-проект: иначе упадёт `XcodeProjectSyncTests`.
+A new `.swift` file must also be added to the Xcode project, otherwise `XcodeProjectSyncTests` fails. Release steps are in [docs/RELEASING.md](docs/RELEASING.md).
 
-### Раздача через GitHub
-
-`build-app.sh` кладёт рядом с приложением архив `dist/MacCleanup-<версия>.zip`: его и прикрепляйте к релизу на GitHub. Версия берётся из `CFBundleShortVersionString` в `Resources/Info.plist`.
-
-На страницу релиза можно скопировать раздел «Установка» выше.
-
-### Developer ID и нотаризация
-
-Если позже появится сертификат «Developer ID Application», `build-app.sh` сам подпишет им приложение, и шаги 2–3 из «Установки» станут не нужны. Для нотаризации один раз сохраните учётные данные и передайте имя профиля:
-
-```bash
-xcrun notarytool store-credentials MacCleanupNotary
-```
-
-```bash
-NOTARY_PROFILE=MacCleanupNotary ./scripts/build-app.sh
-```
-
-## Лицензия
+## License
 
 [MIT](LICENSE) © 2026 Manaf Akberov.
 
-Названия сторонних продуктов принадлежат их владельцам. MacCleanup с ними не связан.
+Third-party product names belong to their owners. MacCleanup is not affiliated with them.

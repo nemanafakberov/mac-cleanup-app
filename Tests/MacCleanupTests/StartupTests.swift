@@ -15,7 +15,7 @@ final class StartupTests: XCTestCase {
         canToggleWithoutSudo: true
     )
 
-    /// Подставной launchctl: настоящие службы тесты не трогают
+    /// A fake launchctl: tests never touch real services
     private func runner(loaded: Bool, toggleFails: Bool = false) -> StartupManager.Runner {
         { _, args in
             switch args.first {

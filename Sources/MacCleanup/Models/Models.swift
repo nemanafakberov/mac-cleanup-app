@@ -213,7 +213,7 @@ struct RelatedAppFile: Identifiable, Hashable, Sendable {
     let size: Int64
     let isRegenerable: Bool
     var isSelected: Bool
-    /// false: галочка приложения эту папку не отмечает, только своя.
+    /// false: the app's checkbox doesn't select this folder, only its own does.
     let selectsWithApp: Bool
 
     init(id: UUID = UUID(), path: String, kind: String, size: Int64, isRegenerable: Bool = false, isSelected: Bool = true, selectsWithApp: Bool = true) {
@@ -240,12 +240,12 @@ struct InstalledApp: Identifiable, Hashable, Sendable {
     var isAppSelected: Bool
     var relatedFiles: [RelatedAppFile]
 
-    /// Без самого .app.
+    /// Excluding the .app itself.
     var relatedDataSize: Int64 {
         relatedFiles.reduce(0) { $0 + $1.size }
     }
 
-    /// Галочка приложения. Снятие убирает все отметки.
+    /// The app's checkbox. Clearing it clears all selections.
     mutating func setSelectedWithData(_ selected: Bool) {
         isAppSelected = selected
         for i in relatedFiles.indices where !selected || relatedFiles[i].selectsWithApp {
@@ -320,7 +320,7 @@ struct DuplicateGroup: Identifiable, Hashable, Sendable {
         return Int64(selected) * fileSize
     }
 
-    /// Отмеченные копии, но только если хотя бы одна неотмеченная остаётся на диске.
+    /// Selected copies, but only if at least one unselected copy stays on disk.
     var pathsSafeToTrash: [String] {
         let keepsOne = files.contains { !$0.isSelectedForTrash && FileManager.default.fileExists(atPath: $0.path) }
         return keepsOne ? files.filter(\.isSelectedForTrash).map(\.path) : []
@@ -339,7 +339,7 @@ struct StartupItem: Identifiable, Hashable, Sendable {
     let id: String
     let label: String
     let program: String
-    /// Файл, которого нет на диске: такая запись ничего не запустит
+    /// A file that isn't on disk: such an item won't launch anything
     let missingPath: String?
     let plistPath: String
     let scope: StartupScope
@@ -469,7 +469,7 @@ enum ByteFormatter {
 
 // MARK: - Localization
 
-/// Выбор языка в настройках. «Как в системе» — русский, если он первый в списке языков macOS, иначе английский.
+/// Language choice in settings. “System” means Russian if it is first in the macOS language list, otherwise English.
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system, ru, en
 
@@ -481,7 +481,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         AppLanguage(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .system
     }
 
-    /// Язык текущего запуска. Смена в настройках вступает в силу после перезапуска.
+    /// The language of this launch. A change in settings takes effect after a restart.
     static let isEnglish = resolveIsEnglish(selected, preferred: Locale.preferredLanguages)
 
     static func resolveIsEnglish(_ choice: AppLanguage, preferred: [String]) -> Bool {
@@ -492,7 +492,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Языки macOS без учёта выбора внутри приложения
+    /// macOS languages, ignoring the choice made inside the app
     static var systemLanguages: [String] {
         UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String]
             ?? Locale.preferredLanguages
@@ -508,7 +508,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
-    /// AppleLanguages переводит и то, что рисует сама macOS: меню, даты, единицы размера.
+    /// AppleLanguages also translates what macOS draws itself: menus, dates, size units.
     static func select(_ choice: AppLanguage) {
         let defaults = UserDefaults.standard
         defaults.set(choice.rawValue, forKey: key)
@@ -524,7 +524,7 @@ func L(_ ru: @autoclosure () -> String, _ en: @autoclosure () -> String) -> Stri
     AppLanguage.isEnglish ? en() : ru()
 }
 
-/// Сырые значения enum остаются русскими: они уже записаны в истории и снимках на диске.
+/// Raw enum values stay in Russian: they are already stored in history and snapshots on disk.
 enum EnumTitles {
     static func title(_ raw: String) -> String {
         AppLanguage.isEnglish ? english[raw] ?? raw : raw

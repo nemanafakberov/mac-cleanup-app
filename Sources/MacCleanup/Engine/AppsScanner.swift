@@ -26,7 +26,7 @@ enum AppsScanner {
             }
         }
 
-        // ~/Library читаем один раз на все приложения
+        // ~/Library is read once for all apps
         let libraryIndex = buildLibraryIndex()
 
         return await withTaskGroup(of: InstalledApp?.self) { group in
@@ -44,7 +44,7 @@ enum AppsScanner {
         }
     }
 
-    /// Само MacCleanup в список на удаление не попадает
+    /// MacCleanup itself never appears in the removal list
     static func isOwnApp(_ url: URL) -> Bool {
         guard let id = Bundle(url: url)?.bundleIdentifier else { return false }
         return id == "io.github.nemanafakberov.MacCleanup" || id == Bundle.main.bundleIdentifier
@@ -92,7 +92,7 @@ enum AppsScanner {
                 ))
             }
 
-            // Некоторые вендоры кладут данные на уровень глубже: Google/Chrome, JetBrains/*
+            // Some vendors keep data one level deeper: Google/Chrome, JetBrains/*
             if kind == L("Файлы поддержки", "Support files") {
                 let vendorDirs = ["Google", "JetBrains", "Microsoft", "BraveSoftware"]
                 for vendor in vendorDirs {
@@ -188,8 +188,8 @@ enum AppsScanner {
         return matched.sorted { $0.size > $1.size }
     }
 
-    /// Данные, которые не найти по имени или bundle ID. Здесь миры, проекты и настройки,
-    /// поэтому вместе с приложением они не отмечаются.
+    /// Data that can't be found by name or bundle ID. It holds worlds, projects and settings,
+    /// so it is not selected together with the app.
     static func extraData(bundleID: String?, appURL: URL, home: String) -> [RelatedAppFile] {
         guard let bundleID = bundleID?.lowercased() else { return [] }
         var candidates: [(path: String, kind: String)] = []
@@ -214,7 +214,7 @@ enum AppsScanner {
         }
 
         return candidates.compactMap { candidate in
-            // Папка может быть ссылкой (так бывает у Prism Launcher): считаем то, на что она указывает
+            // The folder may be a symlink (Prism Launcher does this): measure what it points to
             let real = URL(fileURLWithPath: candidate.path).resolvingSymlinksInPath().path
             guard (try? SafetyGuard.validatePath(real, policy: .trash)) != nil else { return nil }
             return RelatedAppFile(
@@ -227,8 +227,8 @@ enum AppsScanner {
         }
     }
 
-    /// JetBrains называет папки по продукту и версии (IntelliJIdea2026.3), имя продукта берём из самого приложения.
-    /// Общие для всех IDE папки (Daemon и т.п.) сюда не попадают.
+    /// JetBrains names folders by product and version (IntelliJIdea2026.3); the product name comes from the app itself.
+    /// Folders shared by all IDEs (Daemon and the like) are not included.
     private static func jetBrainsFolders(appURL: URL, home: String) -> [(path: String, kind: String)] {
         struct ProductInfo: Decodable { let dataDirectoryName: String }
         let infoURL = appURL.appendingPathComponent("Contents/Resources/product-info.json")
@@ -256,7 +256,7 @@ enum AppsScanner {
     }
 
     private static func detectArchitecture(bundle: Bundle?) -> AppArchitecture {
-        // Читаем заголовок файла сами, без запуска lipo на каждое приложение. arm64e тоже даёт ARM64
+        // Read the file header ourselves instead of running lipo for every app. arm64e also reports ARM64
         guard let archs = bundle?.executableArchitectures?.map(\.intValue) else { return .unknown }
         let hasARM = archs.contains(NSBundleExecutableArchitectureARM64)
         let hasX86 = archs.contains(NSBundleExecutableArchitectureX86_64)

@@ -95,7 +95,7 @@ enum UpdatesScanner {
     }
 
     private static func scanJava() async -> [JavaInstallation] {
-        // java_home -V пишет список в stderr
+        // java_home -V writes the list to stderr
         let out = await ShellRunner.run("/usr/libexec/java_home", args: ["-V"], timeoutSeconds: 10)
         let text = out.stderr + "\n" + out.stdout
         var list: [JavaInstallation] = []
@@ -103,7 +103,7 @@ enum UpdatesScanner {
         for rawLine in text.split(separator: "\n") {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard line.contains(") \""), line.contains("/Contents/Home") || line.contains("/Library/") else { continue }
-            // Пример: 21.0.5 (arm64) "Eclipse Adoptium" - "OpenJDK 21.0.5" /Library/Java/...
+            // Example: 21.0.5 (arm64) "Eclipse Adoptium" - "OpenJDK 21.0.5" /Library/Java/...
             let parts = line.components(separatedBy: " - ")
             let left = parts.first ?? line
             let right = parts.count > 1 ? parts[1] : ""
@@ -150,7 +150,7 @@ enum UpdatesScanner {
         return updates
     }
 
-    /// Обновляет один пакет, а без аргумента — все.
+    /// Upgrades one package, or all of them without an argument.
     static func upgradeHomebrew(_ item: BrewOutdatedItem? = nil) async -> Result<String, Error> {
         await Task.detached(priority: .userInitiated) {
             guard let brewPath = ShellRunner.findBinary("brew") else {

@@ -165,7 +165,7 @@ struct LiveSystemMetrics: Sendable {
     var topMemProcesses: [ProcessStat] = []
 }
 
-/// Датчики температуры Apple Silicon через приватный IOHIDEventSystemClient, root не нужен.
+/// Apple Silicon temperature sensors through the private IOHIDEventSystemClient; no root needed.
 private final class AppleSiliconTempReader {
     private typealias CreateClientFn = @convention(c) (CFAllocator?) -> Unmanaged<CFTypeRef>?
     private typealias SetMatchingFn = @convention(c) (CFTypeRef, CFDictionary) -> Void
@@ -353,7 +353,7 @@ final class SystemMonitor {
         }
         prevDiskBytes = (disk.read, disk.write, now)
 
-        // История для графиков: 40 точек, около минуты
+        // Chart history: 40 points, about a minute
         next.cpuHistory.append(next.cpuPercent)
         if next.cpuHistory.count > 40 { next.cpuHistory.removeFirst() }
         next.gpuHistory.append(next.gpuPercent)
@@ -361,7 +361,7 @@ final class SystemMonitor {
         next.netDownHistory.append(next.netDownBytesPerSec)
         if next.netDownHistory.count > 40 { next.netDownHistory.removeFirst() }
 
-        // Медленные показатели — раз в 3 тика (6 с)
+        // Slow metrics: every 3 ticks (6 s)
         if sampleTick % 3 == 0 {
             var batt = readBatteryTelemetry()
             if let official = cachedOfficialBattery {
@@ -423,7 +423,7 @@ final class SystemMonitor {
             }
         }
         guard kr == KERN_SUCCESS else { return (0, 0) }
-        // Размер страницы ядра; глобальная vm_kernel_page_size в Swift 6 считается небезопасной
+        // Kernel page size; the global vm_kernel_page_size is considered unsafe in Swift 6
         var kernelPageSize: vm_size_t = 0
         guard host_page_size(mach_host_self(), &kernelPageSize) == KERN_SUCCESS else { return (0, 0) }
         let pageSize = UInt64(kernelPageSize)
@@ -557,9 +557,9 @@ final class SystemMonitor {
         return (topCPU, topMem)
     }
 
-    /// Имя и .app для процесса; хелперы группируются с родительским приложением.
+    /// Name and .app for a process; helpers are grouped with their parent app.
     nonisolated private static func resolveProcessIdentity(rawPath: String) -> (key: String, name: String, appPath: String?) {
-        // Берём самый внешний .app, вложенные хелперы относятся к нему
+        // Take the outermost .app; nested helpers belong to it
         if let range = rawPath.range(of: ".app/") {
             let appPath = String(rawPath[..<range.upperBound].dropLast())
             let appName = URL(fileURLWithPath: appPath).deletingPathExtension().lastPathComponent
@@ -589,7 +589,7 @@ final class SystemMonitor {
         }
     }
 
-    /// Те же значения, что показывают Системные настройки.
+    /// The same values System Settings shows.
     nonisolated private static func readOfficialBatteryHealth() async -> (maxCapacity: Int?, condition: String?) {
         let out = await ShellRunner.run("/usr/sbin/system_profiler", args: ["SPPowerDataType"], timeoutSeconds: 8)
         var maxCap: Int?
@@ -661,7 +661,7 @@ final class SystemMonitor {
         return (totalRead, totalWrite)
     }
 
-    /// 512-байтовый NVMe SMART лог через IOKit PlugIn, root не нужен.
+    /// 512-byte NVMe SMART log through an IOKit plug-in; no root needed.
     private func readNVMeSMART() -> NVMeSMARTTelemetry {
         var result = NVMeSMARTTelemetry()
 
@@ -693,7 +693,7 @@ final class SystemMonitor {
             let qRes = vtable.pointee.QueryInterface(plugin, CFUUIDGetUUIDBytes(smartUUID), &rawInterface)
             guard qRes == 0, let ifacePtr = rawInterface else { continue }
 
-            // В vtable NVMeSMARTInterface: [0]=reserved, [1]=Query, [2]=AddRef, [3]=Release, [4]=version/rev, [5]=SMARTReadData
+            // NVMeSMARTInterface vtable: [0]=reserved, [1]=Query, [2]=AddRef, [3]=Release, [4]=version/rev, [5]=SMARTReadData
             let vtableBase = ifacePtr.assumingMemoryBound(to: UnsafePointer<UnsafeMutableRawPointer?>.self).pointee
             let releaseFn = unsafeBitCast(vtableBase[3], to: ReleaseFn.self)
             defer { _ = releaseFn(ifacePtr) }
@@ -745,7 +745,7 @@ enum RateFormatter {
     }
 }
 
-/// Строка из буфера C до первого нуля.
+/// A string from a C buffer up to the first zero byte.
 private func cString(_ buffer: [CChar]) -> String {
     String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
 }

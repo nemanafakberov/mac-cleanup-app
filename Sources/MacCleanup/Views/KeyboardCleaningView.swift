@@ -146,8 +146,8 @@ struct KeyboardCleaningView: View {
     }
 }
 
-/// Окно поверх остальных с кнопкой выхода: до неё можно добраться мышью,
-/// даже если главное окно свёрнуто, закрыто или перекрыто.
+/// A window above all others with the exit button: the mouse can reach it
+/// even if the main window is minimized, closed or covered.
 @MainActor
 final class KeyboardLockPanel: NSObject, NSWindowDelegate {
     static let shared = KeyboardLockPanel()
@@ -170,7 +170,7 @@ final class KeyboardLockPanel: NSObject, NSWindowDelegate {
 
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: 360, height: 220),
-            // nonactivatingPanel — кнопка срабатывает с первого клика, даже если активно другое приложение
+            // nonactivatingPanel: the button works on the first click even when another app is active
             styleMask: [.titled, .closable, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -187,7 +187,7 @@ final class KeyboardLockPanel: NSObject, NSWindowDelegate {
         self.panel = panel
     }
 
-    // Закрытие окна тоже разблокирует: без него не должно оставаться скрытой блокировки
+    // Closing the window unlocks too: no hidden lock may remain without it
     func windowWillClose(_ notification: Notification) {
         panel = nil
         KeyboardLockController.shared.unlock()

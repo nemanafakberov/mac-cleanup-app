@@ -145,8 +145,8 @@ final class AppState {
         default:
             target = nil
         }
-        // Не трогаем NSApp.appearance, чтобы поповер меню-бара всегда оставался в системной теме macOS;
-        // применяем тему только к обычным окнам приложения.
+        // Don't touch NSApp.appearance, so the menu bar popover always follows the macOS theme;
+        // the theme applies only to the app's regular windows.
         NSApp?.appearance = nil
         for window in NSApp?.windows ?? [] {
             if !(window is NSPanel) && window.styleMask.contains(.titled) {
@@ -176,7 +176,7 @@ final class AppState {
         cleanupCategories.reduce(0) { $0 + $1.selectedSize }
     }
 
-    /// Привязка к флагу элемента списка по его id (списки фильтруются, индексы не подходят).
+    /// Binding to a list item's flag by its id (lists are filtered, so indexes don't work).
     func flagBinding<Item: Identifiable>(
         _ list: ReferenceWritableKeyPath<AppState, [Item]>,
         id: Item.ID,
@@ -202,7 +202,7 @@ final class AppState {
         toastMessage = message
         toastIsError = isError
         Task {
-            // Ошибку с объяснением нужно успеть прочитать
+            // An error with an explanation needs time to be read
             try? await Task.sleep(for: .seconds(isError ? 10 : 4))
             if toastMessage == message {
                 toastMessage = nil
@@ -385,7 +385,7 @@ final class AppState {
         }
     }
 
-    /// Удаляет отмеченные элементы категорий, пишет журнал и пересканирует.
+    /// Deletes the selected category entries, writes the log and rescans.
     private func clean(_ categories: [CleanupCategory], historyTitle: String) async -> DeletionResult {
         var freed: Int64 = 0
         var count = 0
@@ -455,7 +455,7 @@ final class AppState {
             }
         }
         guard !targets.isEmpty else { return }
-        // delete не на главном потоке: Finder может долго ждать пароль
+        // delete runs off the main thread: Finder may wait a long time for a password
         let res = await SafetyGuard.delete(paths: targets, policy: .trash)
         await recordHistory(title: L("Удаление приложений", "App uninstall"), policy: .trash, count: res.succeededCount, freed: res.freedBytes, paths: targets.map(\.0))
         refreshDiskAndPermissions()

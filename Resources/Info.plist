@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>ru</string>
+    <string>en</string>
     <key>CFBundleDisplayName</key>
     <string>MacCleanup</string>
     <key>CFBundleLocalizations</key>
     <array>
-        <string>ru</string>
         <string>en</string>
+        <string>ru</string>
     </array>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
@@ -30,7 +30,7 @@
     <key>LSMinimumSystemVersion</key>
     <string>$(MACOSX_DEPLOYMENT_TARGET)</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>MacCleanup просит Finder перенести в Корзину приложения, для удаления которых нужен пароль администратора.</string>
+    <string>MacCleanup asks Finder to move apps that need an administrator password to the Trash.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

@@ -19,7 +19,7 @@ struct PrivacyItem: Identifiable, Hashable, Sendable {
     let group: PrivacyGroupKind
     let title: String
     let subtitle: String
-    let path: String? // nil для буфера обмена
+    let path: String? // nil for the clipboard
     let sizeBytes: Int64
     var commandCount: Int? = nil
     let isLowRisk: Bool
@@ -158,7 +158,7 @@ enum PrivacyScanner {
             do {
                 let url = try SafetyGuard.validatePath(path, policy: .trash)
                 if item.id == "system_zsh_history" {
-                    // Обнуляем, а не удаляем: zsh продолжит писать в тот же файл
+                    // Truncate instead of deleting: zsh keeps writing to the same file
                     try "".write(toFile: path, atomically: true, encoding: .utf8)
                 } else {
                     var res: NSURL?

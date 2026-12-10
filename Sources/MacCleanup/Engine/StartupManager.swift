@@ -57,8 +57,8 @@ enum StartupManager {
         "sh", "bash", "zsh", "python", "python3", "ruby", "perl", "node", "osascript"
     ]
 
-    /// Что запускает запись: строка для показа и файлы, которые должны существовать.
-    /// Для интерпретатора показываем и скрипт, иначе видно только «/bin/bash».
+    /// What the item runs: a display string and the files that must exist.
+    /// For an interpreter the script is shown too, otherwise you would only see “/bin/bash”.
     static func command(from plist: [String: Any]) -> (display: String, files: [String]) {
         let args = plist["ProgramArguments"] as? [String] ?? []
         guard let program = (plist["Program"] as? String) ?? args.first else {
@@ -77,8 +77,8 @@ enum StartupManager {
 
     typealias Runner = @Sendable (String, [String]) async -> ShellOutput
 
-    /// Меняет ключ Disabled и состояние в launchd; сам .plist не удаляется.
-    /// Успех — только если launchd действительно пришёл в нужное состояние.
+    /// Changes the Disabled key and the launchd state; the .plist itself is not deleted.
+    /// Succeeds only if launchd actually reached the requested state.
     static func setEnabled(
         _ enabled: Bool,
         for item: StartupItem,
@@ -103,7 +103,7 @@ enum StartupManager {
         let change = await run("/bin/launchctl", enabled
             ? ["bootstrap", domain, item.plistPath]
             : ["bootout", domain, item.plistPath])
-        // bootstrap и bootout ругаются, если служба уже в нужном состоянии, поэтому проверяем по факту
+        // bootstrap and bootout complain if the service is already in that state, so check the actual result
         let isLoaded = await run("/bin/launchctl", ["print", service]).exitCode == 0
 
         guard toggle.exitCode == 0, isLoaded == enabled else {

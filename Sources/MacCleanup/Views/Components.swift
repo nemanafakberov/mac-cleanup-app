@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Заголовок раздела с кнопками справа. `note` — только то, что важно знать до действия.
+/// Section header with buttons on the right. `note` is only what matters before acting.
 struct ScreenHeader<Actions: View>: View {
     let title: String
     var note: String?
