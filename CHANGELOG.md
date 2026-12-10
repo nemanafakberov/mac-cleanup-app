@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Screenshots, a Russian README, issue templates.
 
-## [1.0.0] — 2026-12-10
+## [1.0.0] - 2026-12-10
 
 First public release.
 
