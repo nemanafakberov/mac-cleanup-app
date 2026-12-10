@@ -11,7 +11,7 @@
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Package.swift)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[**Download**](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest) · [Installation](#installation) · [Features](#features) · [Building](#building) · [Русский](README.ru.md)
+[**Download**](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest) · [Installation](#installation) · [Features](#features) · [Русский](README.ru.md)
 
 <img src="docs/screenshots/overview.png" alt="Overview: space to free, free disk space, system load and cleanup history" width="860">
 
@@ -76,29 +76,7 @@ Requires macOS 14 or later. Steps 2–3 are needed because the app is not notari
 
 ## Building
 
-This section is for developers: to use the app, download it from [Releases](https://github.com/nemanafakberov/mac-cleanup-app/releases/latest).
-
-Requires macOS 14+ and Xcode with Swift 6.
-
-```bash
-./scripts/build-app.sh
-```
-
-The app and a disk image for the release appear in `dist/`. To install straight into Applications, run `./scripts/install-app.sh`.
-
-The project uses the author's development team. Pick your own in Xcode (MacCleanup target → Signing & Capabilities) or pass it to the script:
-
-```bash
-DEVELOPMENT_TEAM=<your Team ID> ./scripts/build-app.sh
-```
-
-Tests run both in Xcode and through Swift Package:
-
-```bash
-swift test
-```
-
-A new `.swift` file must also be added to the Xcode project, otherwise `XcodeProjectSyncTests` fails. Release steps are in [docs/RELEASING.md](docs/RELEASING.md).
+To build the app yourself or contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
