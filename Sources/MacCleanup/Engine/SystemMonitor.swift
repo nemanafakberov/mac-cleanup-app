@@ -427,10 +427,12 @@ final class SystemMonitor {
         var kernelPageSize: vm_size_t = 0
         guard host_page_size(mach_host_self(), &kernelPageSize) == KERN_SUCCESS else { return (0, 0) }
         let pageSize = UInt64(kernelPageSize)
-        let active = UInt64(stats.active_count) * pageSize
+        // Same formula as Activity Monitor's "Memory Used": app memory + wired + compressed
+        let appPages = UInt64(stats.internal_page_count) - min(UInt64(stats.internal_page_count), UInt64(stats.purgeable_count))
+        let app = appPages * pageSize
         let wired = UInt64(stats.wire_count) * pageSize
         let compressed = UInt64(stats.compressor_page_count) * pageSize
-        let used = active + wired + compressed
+        let used = app + wired + compressed
         let total = ProcessInfo.processInfo.physicalMemory
         guard total > 0 else { return (0, 0) }
         return (
@@ -522,23 +524,32 @@ final class SystemMonitor {
     }
 
     nonisolated private static func readTopProcesses() async -> (topCPU: [ProcessStat], topMem: [ProcessStat]) {
-        let out = await ShellRunner.run("/bin/ps", args: ["-axo", "pcpu,rss,comm"], timeoutSeconds: 4)
-        var byGroup: [String: (name: String, appPath: String?, count: Int, cpu: Double, memKB: Int64)] = [:]
+        let out = await ShellRunner.run("/bin/ps", args: ["-axo", "pid,pcpu,rss,comm"], timeoutSeconds: 4)
+        var byGroup: [String: (name: String, appPath: String?, count: Int, cpu: Double, memBytes: Int64)] = [:]
+        var systemFootprints: [Int32: Int64]?
 
         for line in out.stdout.split(separator: "\n").dropFirst() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            let parts = trimmed.split(maxSplits: 2, omittingEmptySubsequences: true, whereSeparator: { $0.isWhitespace })
-            guard parts.count == 3,
-                  let cpu = Double(parts[0].replacingOccurrences(of: ",", with: ".")),
-                  let rss = Int64(parts[1]) else { continue }
-            let rawPath = String(parts[2])
+            let parts = trimmed.split(maxSplits: 3, omittingEmptySubsequences: true, whereSeparator: { $0.isWhitespace })
+            guard parts.count == 4,
+                  let pid = Int32(parts[0]),
+                  let cpu = Double(parts[1].replacingOccurrences(of: ",", with: ".")),
+                  let rss = Int64(parts[2]) else { continue }
+            let rawPath = String(parts[3])
             let resolved = resolveProcessIdentity(rawPath: rawPath)
             guard !resolved.name.isEmpty else { continue }
 
             var cur = byGroup[resolved.key] ?? (resolved.name, resolved.appPath, 0, 0, 0)
             cur.count += 1
             cur.cpu += cpu
-            cur.memKB += rss
+            if let footprint = physFootprint(pid: pid) {
+                cur.memBytes += footprint
+            } else {
+                // Another user's process (WindowServer, root daemons): RSS undercounts it,
+                // so take the figure from top when we have it
+                if systemFootprints == nil { systemFootprints = await SystemFootprintCache.shared.footprints() }
+                cur.memBytes += systemFootprints?[pid] ?? rss * 1024
+            }
             byGroup[resolved.key] = cur
         }
 
@@ -549,7 +560,7 @@ final class SystemMonitor {
                 appBundlePath: val.appPath,
                 processCount: val.count,
                 cpuPercent: val.cpu,
-                memoryBytes: val.memKB * 1024
+                memoryBytes: val.memBytes
             )
         }
         let topCPU = Array(all.sorted { $0.cpuPercent > $1.cpuPercent }.prefix(6))
@@ -557,8 +568,27 @@ final class SystemMonitor {
         return (topCPU, topMem)
     }
 
+    /// The "Memory" figure Activity Monitor shows: includes compressed and swapped pages,
+    /// unlike RSS. Not readable for other users' processes (root daemons), so nil there.
+    nonisolated private static func physFootprint(pid: pid_t) -> Int64? {
+        var info = rusage_info_v4()
+        let r = withUnsafeMutablePointer(to: &info) { ptr in
+            ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(pid, RUSAGE_INFO_V4, $0)
+            }
+        }
+        return r == 0 ? Int64(info.ri_phys_footprint) : nil
+    }
+
     /// Name and .app for a process; helpers are grouped with their parent app.
     nonisolated private static func resolveProcessIdentity(rawPath: String) -> (key: String, name: String, appPath: String?) {
+        let base = URL(fileURLWithPath: rawPath).lastPathComponent
+        // Known system processes first: some live in their own .app (ControlCenter, Dock)
+        // and would otherwise show up under their raw bundle name
+        if let known = knownProcessIdentity(base: base) {
+            return known
+        }
+
         // Take the outermost .app; nested helpers belong to it
         if let range = rawPath.range(of: ".app/") {
             let appPath = String(rawPath[..<range.upperBound].dropLast())
@@ -566,10 +596,15 @@ final class SystemMonitor {
             return (appPath, appName, appPath)
         }
 
-        let base = URL(fileURLWithPath: rawPath).lastPathComponent
-        switch base {
-        case "com.apple.WebKit.WebContent", "com.apple.WebKit.GPU", "com.apple.WebKit.Networking":
+        return (base, base, nil)
+    }
+
+    nonisolated private static func knownProcessIdentity(base: String) -> (key: String, name: String, appPath: String?)? {
+        // WebContent, WebContent.EnhancedSecurity, GPU, Networking and other WebKit services
+        if base.hasPrefix("com.apple.WebKit.") {
             return ("webkit", L("Веб-контент (Safari / WebKit)", "Web content (Safari / WebKit)"), "/Applications/Safari.app")
+        }
+        switch base {
         case "WindowServer":
             return ("WindowServer", L("Экран и окна (WindowServer)", "Display and windows (WindowServer)"), nil)
         case "mds", "mds_stores", "mdworker_shared":
@@ -581,11 +616,11 @@ final class SystemMonitor {
         case "SWBBuildService", "lldb-rpc-server", "SourceKitService":
             return ("/Applications/Xcode.app", "Xcode", "/Applications/Xcode.app")
         case "ControlCenter":
-            return ("ControlCenter", L("Пункт управления macOS", "macOS Control Center"), nil)
+            return ("ControlCenter", L("Пункт управления macOS", "macOS Control Center"), "/System/Library/CoreServices/ControlCenter.app")
         case "Dock":
-            return ("Dock", L("Dock и рабочие столы", "Dock and desktops"), nil)
+            return ("Dock", L("Dock и рабочие столы", "Dock and desktops"), "/System/Library/CoreServices/Dock.app")
         default:
-            return (base, base, nil)
+            return nil
         }
     }
 
@@ -748,4 +783,52 @@ enum RateFormatter {
 /// A string from a C buffer up to the first zero byte.
 private func cString(_ buffer: [CChar]) -> String {
     String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+}
+
+/// Memory of processes we can't read with proc_pid_rusage, as reported by top
+/// (setuid root). top costs about a quarter of a second, so its answer is kept for a while.
+actor SystemFootprintCache {
+    static let shared = SystemFootprintCache()
+
+    private var cached: [Int32: Int64] = [:]
+    private var fetchedAt: Date = .distantPast
+    private let maxAge: TimeInterval = 10
+
+    func footprints() async -> [Int32: Int64] {
+        if Date().timeIntervalSince(fetchedAt) < maxAge { return cached }
+        fetchedAt = Date()
+        let out = await ShellRunner.run("/usr/bin/top", args: ["-l", "1", "-stats", "pid,mem"], timeoutSeconds: 4)
+        let result = Self.parseTopOutput(out.stdout)
+        if !result.isEmpty { cached = result }
+        return cached
+    }
+
+    /// Rows of `top -l 1 -stats pid,mem`; the summary lines above them are skipped
+    static func parseTopOutput(_ text: String) -> [Int32: Int64] {
+        var result: [Int32: Int64] = [:]
+        for line in text.split(separator: "\n") {
+            let parts = line.split(whereSeparator: { $0.isWhitespace })
+            guard parts.count == 2, let pid = Int32(parts[0]),
+                  let bytes = parseTopSize(String(parts[1])) else { continue }
+            result[pid] = bytes
+        }
+        return result
+    }
+
+    /// "849M", "40K", "1467M+", "2G" → bytes
+    static func parseTopSize(_ raw: String) -> Int64? {
+        let text = raw.trimmingCharacters(in: CharacterSet(charactersIn: "+-"))
+        guard let unit = text.last else { return nil }
+        let multiplier: Double
+        switch unit {
+        case "B": multiplier = 1
+        case "K": multiplier = 1024
+        case "M": multiplier = 1024 * 1024
+        case "G": multiplier = 1024 * 1024 * 1024
+        case "T": multiplier = 1024 * 1024 * 1024 * 1024
+        default: return Int64(text)
+        }
+        guard let value = Double(text.dropLast()) else { return nil }
+        return Int64(value * multiplier)
+    }
 }
