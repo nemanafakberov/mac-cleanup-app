@@ -84,10 +84,16 @@ fi
 # `diskutil image create from` leaves .VolumeIcon.icns out of a folder, and Finder drops it
 # while it lays out the window
 cp "$APP_PATH/Contents/Resources/AppIcon.icns" "$MOUNT_DIR/.VolumeIcon.icns"
+# The app itself gets no Finder flags (such as a hidden extension): they are stored on the
+# bundle folder and break `codesign --verify --strict`. Finder hides ".app" by default anyway
 if SETFILE="$(xcrun -f SetFile 2> /dev/null)"; then
     "$SETFILE" -a C "$MOUNT_DIR"
-    # "MacCleanup" under the icon instead of "MacCleanup.app"
-    "$SETFILE" -a E "$MOUNT_DIR/$APP_NAME"
+fi
+
+if ! codesign --verify --strict "$MOUNT_DIR/$APP_NAME"; then
+    echo "Error: the app on the disk image fails strict signature verification" >&2
+    diskutil eject "$MOUNT_DIR" > /dev/null || true
+    exit 1
 fi
 
 sync
