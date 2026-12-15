@@ -4,6 +4,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-15
+
+### Fixed
+- Memory figures in the menu bar monitor now match Activity Monitor. Per-app memory counts compressed and swapped pages, so apps like Java or IntelliJ IDEA no longer show a fraction of their real usage. Total memory used follows Activity Monitor's formula. System processes such as WindowServer show their real usage too.
+- Control Center and the Dock appear under their own names in the process lists, and all WebKit web content processes are grouped together.
+
 ## [1.0.1] - 2026-12-10
 
 ### Changed
@@ -27,6 +33,7 @@ First public release.
 - AI assistant through Claude Code, Codex or Gemini CLI.
 - Menu bar monitor and command palette.
 
-[Unreleased]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/nemanafakberov/mac-cleanup-app/releases/tag/v1.0.0
