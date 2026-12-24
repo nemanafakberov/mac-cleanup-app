@@ -55,6 +55,33 @@ enum AppsScanner {
         let lowerName: String
         let kind: String
         let isRegenerable: Bool
+        let isSymlinkRedirect: Bool
+    }
+
+    private static func makeLibraryEntry(
+        item: URL,
+        lowerName: String,
+        kind: String,
+        isRegenerable: Bool
+    ) -> LibraryEntry? {
+        let rv = try? item.resourceValues(forKeys: [.isSymbolicLinkKey])
+        let isSymlink = rv?.isSymbolicLink == true
+        let targetPath: String
+        if isSymlink {
+            // Follow symlinked app folders (e.g. PrismLauncher, MinecraftOnly) while keeping the link name for matching.
+            let real = item.resolvingSymlinksInPath().standardizedFileURL.path
+            guard (try? SafetyGuard.validatePath(real, policy: .trash)) != nil else { return nil }
+            targetPath = real
+        } else {
+            targetPath = item.path
+        }
+        return LibraryEntry(
+            path: targetPath,
+            lowerName: lowerName,
+            kind: kind,
+            isRegenerable: isRegenerable,
+            isSymlinkRedirect: isSymlink
+        )
     }
 
     private static func buildLibraryIndex() -> [LibraryEntry] {
@@ -65,6 +92,8 @@ enum AppsScanner {
             (L("Кэш приложения", "App cache"), "\(home)/Library/Caches", true),
             (L("Настройки", "Preferences"), "\(home)/Library/Preferences", false),
             (L("Контейнер", "Container"), "\(home)/Library/Containers", false),
+            (L("Контейнер группы", "Group container"), "\(home)/Library/Group Containers", false),
+            (L("Скрипты приложения", "App scripts"), "\(home)/Library/Application Scripts", false),
             (L("Сохранённое состояние", "Saved state"), "\(home)/Library/Saved Application State", true),
             (L("Данные сайтов и сети", "Site and network data"), "\(home)/Library/HTTPStorages", true),
             (L("WebKit данные", "WebKit data"), "\(home)/Library/WebKit", false),
@@ -82,14 +111,14 @@ enum AppsScanner {
             ) else { continue }
 
             for item in items {
-                let rv = try? item.resourceValues(forKeys: [.isSymbolicLinkKey])
-                if rv?.isSymbolicLink == true { continue }
-                result.append(LibraryEntry(
-                    path: item.path,
+                if let entry = makeLibraryEntry(
+                    item: item,
                     lowerName: item.lastPathComponent.lowercased(),
                     kind: kind,
                     isRegenerable: regenerable
-                ))
+                ) {
+                    result.append(entry)
+                }
             }
 
             // Some vendors keep data one level deeper: Google/Chrome, JetBrains/*
@@ -99,14 +128,14 @@ enum AppsScanner {
                     let vURL = dirURL.appendingPathComponent(vendor)
                     if let subItems = try? fm.contentsOfDirectory(at: vURL, includingPropertiesForKeys: [.isSymbolicLinkKey], options: [.skipsHiddenFiles]) {
                         for sub in subItems {
-                            let rv = try? sub.resourceValues(forKeys: [.isSymbolicLinkKey])
-                            if rv?.isSymbolicLink == true { continue }
-                            result.append(LibraryEntry(
-                                path: sub.path,
+                            if let entry = makeLibraryEntry(
+                                item: sub,
                                 lowerName: "\(vendor.lowercased()) \(sub.lastPathComponent.lowercased())",
                                 kind: kind,
                                 isRegenerable: false
-                            ))
+                            ) {
+                                result.append(entry)
+                            }
                         }
                     }
                 }
@@ -131,13 +160,10 @@ enum AppsScanner {
         let isRunning = bundleID.map { runningBundleIDs.contains($0.lowercased()) } ?? false
         let requiresAdmin = !FileManager.default.isWritableFile(atPath: url.path)
 
-        var related = matchRelatedFiles(appName: name, bundleID: bundleID, index: libraryIndex)
+        var related = matchRelatedFiles(appName: name, bundleID: bundleID, appURL: url, index: libraryIndex)
         let found = Set(related.map(\.path))
         related += extraData(bundleID: bundleID, appURL: url, home: SafetyGuard.homePath)
             .filter { !found.contains($0.path) }
-        let known = Set(related.map(\.path))
-        related += groupContainers(bundleID: bundleID, home: SafetyGuard.homePath)
-            .filter { !known.contains($0.path) }
         related.sort { $0.size > $1.size }
 
         return InstalledApp(
@@ -155,27 +181,84 @@ enum AppsScanner {
         )
     }
 
-    private static func matchRelatedFiles(appName: String, bundleID: String?, index: [LibraryEntry]) -> [RelatedAppFile] {
-        var tokens: [String] = []
-        if let bid = bundleID?.lowercased(), !bid.isEmpty {
-            tokens.append(bid)
+    static func normalizeLibraryEntryName(_ lower: String) -> String {
+        var s = lower
+        for suffix in [".binarycookies", ".savedstate", ".plist"] {
+            if s.hasSuffix(suffix) {
+                s = String(s.dropLast(suffix.count))
+                break
+            }
         }
-        let cleanName = appName.lowercased()
-        if cleanName.count >= 4 {
-            tokens.append(cleanName)
+        if s.hasPrefix("group."), s.dropFirst("group.".count).contains(".") {
+            s = String(s.dropFirst("group.".count))
+        } else if s.count > 11 {
+            let dotIndex = s.index(s.startIndex, offsetBy: 10)
+            let prefix = s[..<dotIndex]
+            let rest = s[s.index(after: dotIndex)...]
+            if s[dotIndex] == ".",
+               prefix.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }),
+               rest.contains(".") {
+                s = String(rest)
+            }
+        }
+        return s
+    }
+
+    static func matchTokens(appName: String, bundleID: String?, appURL: URL? = nil) -> [String] {
+        var tokens: [String] = []
+        func add(_ token: String) {
+            if !token.isEmpty && !tokens.contains(token) {
+                tokens.append(token)
+            }
         }
 
+        if let bid = bundleID?.lowercased(), !bid.isEmpty {
+            add(bid)
+            if bid.hasSuffix("-release") {
+                add(String(bid.dropLast("-release".count)))
+            }
+            if let last = bid.split(separator: ".").last, last.count > 5, last.hasSuffix("macos") {
+                add(String(bid.dropLast("macos".count)))
+            }
+        }
+
+        let cleanName = appName.lowercased()
+        if cleanName.count >= 4 {
+            add(cleanName)
+            let compact = cleanName.replacingOccurrences(of: " ", with: "")
+            if compact.count >= 4 {
+                add(compact)
+            }
+        }
+
+        if let fileName = appURL?.deletingPathExtension().lastPathComponent.lowercased(), fileName.count >= 4 {
+            add(fileName)
+        }
+
+        return tokens
+    }
+
+    static func entryMatches(entryLowerName: String, tokens: [String]) -> Bool {
+        let norm = normalizeLibraryEntryName(entryLowerName)
+        return tokens.contains { token in
+            norm == token
+                || norm.hasPrefix("\(token).")
+                || ((token.count >= 5 || token.contains(".")) && norm.hasPrefix("\(token)-"))
+        }
+    }
+
+    private static func matchRelatedFiles(
+        appName: String,
+        bundleID: String?,
+        appURL: URL,
+        index: [LibraryEntry]
+    ) -> [RelatedAppFile] {
+        let tokens = matchTokens(appName: appName, bundleID: bundleID, appURL: appURL)
         var seen: Set<String> = []
         var matched: [RelatedAppFile] = []
 
         for entry in index {
-            let hit = tokens.contains { token in
-                entry.lowerName == token
-                || entry.lowerName == "\(token).plist"
-                || entry.lowerName == "\(token).savedstate"
-                || entry.lowerName.hasPrefix("\(token).")
-            }
-            if hit && !seen.contains(entry.path) {
+            if entryMatches(entryLowerName: entry.lowerName, tokens: tokens) && !seen.contains(entry.path) {
                 seen.insert(entry.path)
                 let measured = DiskScanner.measure(at: URL(fileURLWithPath: entry.path))
                 matched.append(RelatedAppFile(
@@ -184,43 +267,14 @@ enum AppsScanner {
                     size: measured.size,
                     isRegenerable: entry.isRegenerable,
                     isSelected: false,
+                    // Shared containers can hold chats and documents
+                    selectsWithApp: !entry.isSymlinkRedirect && !entry.path.contains("/Library/Group Containers/"),
                     isAccessDenied: measured.isAccessDenied
                 ))
             }
         }
 
         return matched.sorted { $0.size > $1.size }
-    }
-
-    /// Group containers are named TEAMID.bundle.id or group.bundle.id.
-    static func isGroupContainer(_ folder: String, of bundleID: String) -> Bool {
-        let parts = folder.split(separator: ".", maxSplits: 1)
-        guard parts.count == 2 else { return false }
-        let prefix = parts[0]
-        let isTeamID = prefix.count == 10 && prefix.allSatisfy { $0.isNumber || $0.isUppercase }
-        guard isTeamID || prefix == "group" else { return false }
-        let name = parts[1].lowercased()
-        let id = bundleID.lowercased()
-        return name == id || name.hasPrefix(id + ".")
-    }
-
-    /// Shared containers can hold chats and documents, so they are not selected together with the app.
-    static func groupContainers(bundleID: String?, home: String) -> [RelatedAppFile] {
-        guard let bundleID, !bundleID.isEmpty else { return [] }
-        let base = "\(home)/Library/Group Containers"
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: base)) ?? []
-        return names.filter { isGroupContainer($0, of: bundleID) }.map { name in
-            let path = "\(base)/\(name)"
-            let measured = DiskScanner.measure(at: URL(fileURLWithPath: path))
-            return RelatedAppFile(
-                path: path,
-                kind: L("Общий контейнер", "Group container"),
-                size: measured.size,
-                isSelected: false,
-                selectsWithApp: false,
-                isAccessDenied: measured.isAccessDenied
-            )
-        }
     }
 
     /// Data that can't be found by name or bundle ID. It holds worlds, projects and settings,

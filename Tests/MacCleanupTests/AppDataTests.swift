@@ -47,13 +47,10 @@ final class AppDataTests: XCTestCase {
         XCTAssertEqual(found.first?.selectsWithApp, false)
     }
 
-    func testMatchesOnlyOwnGroupContainers() {
-        let id = "ru.keepcoder.Telegram"
-        XCTAssertTrue(AppsScanner.isGroupContainer("6N38VWS5BX.ru.keepcoder.Telegram", of: id))
-        XCTAssertTrue(AppsScanner.isGroupContainer("6N38VWS5BX.ru.keepcoder.Telegram.TelegramShare", of: id))
-        XCTAssertTrue(AppsScanner.isGroupContainer("group.ru.keepcoder.telegram", of: id))
-        XCTAssertFalse(AppsScanner.isGroupContainer("6N38VWS5BX.ru.keepcoder.TelegramBeta", of: id))
-        XCTAssertFalse(AppsScanner.isGroupContainer("com.apple.ru.keepcoder.Telegram", of: id))
+    func testDoesNotMatchForeignGroupContainers() {
+        let telegram = AppsScanner.matchTokens(appName: "Telegram", bundleID: "ru.keepcoder.Telegram")
+        XCTAssertFalse(AppsScanner.entryMatches(entryLowerName: "6n38vws5bx.ru.keepcoder.telegrambeta", tokens: telegram))
+        XCTAssertFalse(AppsScanner.entryMatches(entryLowerName: "com.apple.ru.keepcoder.telegram", tokens: telegram))
     }
 
     func testUnreadableFolderIsReportedAsDenied() throws {
@@ -83,5 +80,63 @@ final class AppDataTests: XCTestCase {
         app.relatedFiles[1].isSelected = true
         app.setSelectedWithData(false)
         XCTAssertEqual(app.selectedRemovalSize, 0)
+    }
+
+    func testMatchesGroupAndTeamIDContainers() {
+        let duet = AppsScanner.matchTokens(appName: "Claude Duet", bundleID: "com.anthropic.aibo.macOS")
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "q6l2sf6ydw.com.anthropic.aibo.macos.v2", tokens: duet))
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "q6l2sf6ydw.com.anthropic.aibo.macos.artifacts", tokens: duet))
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "com.anthropic.aibo.macos.widget", tokens: duet))
+
+        let claude = AppsScanner.matchTokens(appName: "Claude", bundleID: "com.anthropic.claudefordesktop")
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "claude-3p", tokens: claude))
+        XCTAssertFalse(AppsScanner.entryMatches(entryLowerName: "claude duet", tokens: claude))
+        XCTAssertFalse(AppsScanner.entryMatches(entryLowerName: "q6l2sf6ydw.com.anthropic.aibo.macos.v2", tokens: claude))
+
+        let telegram = AppsScanner.matchTokens(appName: "Telegram", bundleID: "ru.keepcoder.Telegram")
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "6n38vws5bx.ru.keepcoder.telegram", tokens: telegram))
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "6n38vws5bx.ru.keepcoder.telegram.telegramshare", tokens: telegram))
+
+        let testFlight = AppsScanner.matchTokens(appName: "TestFlight", bundleID: "com.apple.TestFlight")
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "group.com.apple.testflight", tokens: testFlight))
+
+        let developer = AppsScanner.matchTokens(appName: "Developer", bundleID: "developer.apple.wwdc-Release")
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "group.developer.apple.wwdc", tokens: developer))
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "developer.apple.wwdc-release.developer-widget", tokens: developer))
+
+        let gemini = AppsScanner.matchTokens(appName: "Gemini", bundleID: "com.google.GeminiMacOS")
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "group.com.google.gemini", tokens: gemini))
+
+        let curseForge = AppsScanner.matchTokens(appName: "CurseForge", bundleID: "com.overwolf.curseforge")
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "curseforge-updater", tokens: curseForge))
+
+        let prism = AppsScanner.matchTokens(appName: "Prism Launcher", bundleID: "org.prismlauncher.PrismLauncher")
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "prismlauncher", tokens: prism))
+
+        let discord = AppsScanner.matchTokens(appName: "Discord", bundleID: "com.hnc.Discord")
+        XCTAssertTrue(AppsScanner.entryMatches(entryLowerName: "com.hnc.discord.binarycookies", tokens: discord))
+    }
+
+    func testNormalizesWrapperPrefixesAndSuffixes() {
+        XCTAssertEqual(
+            AppsScanner.normalizeLibraryEntryName("group.com.apple.testflight"),
+            "com.apple.testflight"
+        )
+        XCTAssertEqual(
+            AppsScanner.normalizeLibraryEntryName("6n38vws5bx.ru.keepcoder.telegram"),
+            "ru.keepcoder.telegram"
+        )
+        XCTAssertEqual(
+            AppsScanner.normalizeLibraryEntryName("com.hnc.discord.binarycookies"),
+            "com.hnc.discord"
+        )
+        XCTAssertEqual(
+            AppsScanner.normalizeLibraryEntryName("com.example.app.plist"),
+            "com.example.app"
+        )
+        XCTAssertEqual(
+            AppsScanner.normalizeLibraryEntryName("abcdefghij.app"),
+            "abcdefghij.app"
+        )
     }
 }

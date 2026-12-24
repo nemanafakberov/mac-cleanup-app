@@ -4,6 +4,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- Applications find more of their data: App Scripts, folders that are symlinks, and names that differ from the app's (for example "claude-3p" or "group.com.google.gemini"). Symlink targets and group containers are not selected together with the app.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
