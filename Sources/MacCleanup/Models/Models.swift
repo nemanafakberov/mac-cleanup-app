@@ -198,6 +198,10 @@ struct DiskNode: Identifiable, Hashable, Sendable {
     }
 }
 
+enum OtherUsageAction: Sendable {
+    case trashSpotlightIndex, brewCleanup, deleteSimulatorRuntimes, openXcode
+}
+
 struct OtherUsageItem: Identifiable, Sendable {
     var id: String { path }
     let title: String
@@ -205,6 +209,7 @@ struct OtherUsageItem: Identifiable, Sendable {
     let path: String
     let size: Int64
     let isAccessDenied: Bool
+    var action: OtherUsageAction?
 }
 
 // MARK: - Applications Models

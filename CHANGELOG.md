@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Applications now count group containers and the data folders of Claude, ChatGPT (Codex) and Gemini. None of these is selected together with the app.
 - Disk map has an "Outside apps" tab: Homebrew, iOS Simulator runtimes, developer documentation, tool caches and projects.
+- The tab also lists the Spotlight search index and has buttons to move it to the Trash, run `brew cleanup`, delete simulator runtimes and open Xcode. Destructive actions ask first.
 
 ### Fixed
 - Folders that macOS doesn't let the app read are marked "No access" (or "≥ size") instead of counting as empty.

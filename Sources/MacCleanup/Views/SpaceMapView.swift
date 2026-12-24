@@ -8,6 +8,8 @@ struct SpaceMapView: View {
     @State private var newerSnapID: UUID?
     @State private var otherUsage: [OtherUsageItem]?
     @State private var isMeasuringOther = false
+    @State private var pendingItem: OtherUsageItem?
+    @State private var runningItemID: String?
 
     private var currentNode: DiskNode? {
         state.spaceMapStack.last ?? state.spaceMapRoot
@@ -203,6 +205,43 @@ struct SpaceMapView: View {
         }
     }
 
+    private func buttonTitle(_ action: OtherUsageAction) -> String {
+        switch action {
+        case .trashSpotlightIndex: return L("В Корзину", "Move to Trash")
+        case .brewCleanup: return L("Очистить", "Clean up")
+        case .deleteSimulatorRuntimes: return L("Удалить все", "Delete all")
+        case .openXcode: return L("Открыть Xcode", "Open Xcode")
+        }
+    }
+
+    private func warning(_ action: OtherUsageAction) -> String {
+        switch action {
+        case .trashSpotlightIndex:
+            return L("После этого перезагрузите Mac. Пока индекс строится заново, поиск может находить не всё. Место освободится после очистки Корзины.", "Restart your Mac afterwards. Search may miss results while the index is rebuilt. Space is freed once you empty the Trash.")
+        case .brewCleanup:
+            return L("Будет выполнена команда brew cleanup. Отменить её нельзя.", "Runs brew cleanup. This can’t be undone.")
+        case .deleteSimulatorRuntimes:
+            return L("Будут удалены все системы симуляторов, запущенные симуляторы закроются. Чтобы пользоваться ими снова, придётся скачать их в Xcode.", "Deletes every simulator runtime and shuts down running simulators. You will have to download them again in Xcode.")
+        case .openXcode:
+            return ""
+        }
+    }
+
+    private func run(_ item: OtherUsageItem) {
+        guard let action = item.action, runningItemID == nil else { return }
+        runningItemID = item.id
+        Task {
+            let failure = await DiskScanner.perform(action, on: item)
+            runningItemID = nil
+            if let failure {
+                state.showToast(failure, isError: true)
+            } else if action != .openXcode {
+                state.showToast(L("Готово: \(item.title)", "Done: \(item.title)"))
+                measureOtherUsage()
+            }
+        }
+    }
+
     @ViewBuilder
     private var otherUsageTab: some View {
         if let items = otherUsage {
@@ -214,6 +253,19 @@ struct SpaceMapView: View {
                         Text(item.path).font(.caption2).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
                     }
                     Spacer()
+                    if runningItemID == item.id {
+                        ProgressView().controlSize(.small)
+                    } else if let action = item.action {
+                        Button(buttonTitle(action)) {
+                            if action == .openXcode {
+                                run(item)
+                            } else {
+                                pendingItem = item
+                            }
+                        }
+                        .controlSize(.small)
+                        .disabled(runningItemID != nil)
+                    }
                     RevealButton(path: item.path)
                     Text(sizeLabel(item.size, isAccessDenied: item.isAccessDenied))
                         .font(.subheadline.monospacedDigit())
@@ -221,6 +273,17 @@ struct SpaceMapView: View {
                 }
             }
             .listStyle(.inset)
+            .confirmationDialog(
+                pendingItem.map { "\($0.title): \(sizeLabel($0.size, isAccessDenied: $0.isAccessDenied))" } ?? "",
+                isPresented: Binding(get: { pendingItem != nil }, set: { if !$0 { pendingItem = nil } }),
+                titleVisibility: .visible,
+                presenting: pendingItem
+            ) { item in
+                Button(item.action.map(buttonTitle) ?? "", role: .destructive) { run(item) }
+                Button(L("Отмена", "Cancel"), role: .cancel) {}
+            } message: { item in
+                Text(item.action.map(warning) ?? "")
+            }
         } else {
             EmptyScanView(
                 icon: "tray.full",

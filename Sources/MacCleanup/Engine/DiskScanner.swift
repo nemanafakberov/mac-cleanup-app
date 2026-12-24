@@ -123,18 +123,19 @@ enum DiskScanner {
     }
 
     /// Large folders that belong to no app in the list. Shown for information, never deleted from here.
-    static func otherUsageCandidates(home: String, uid: uid_t) -> [(title: String, hint: String, path: String)] {
+    static func otherUsageCandidates(home: String, uid: uid_t) -> [(title: String, hint: String, path: String, action: OtherUsageAction?)] {
         let assets = "/System/Library/AssetsV2/com_apple_MobileAsset_"
         return [
-            ("Homebrew", L("Старые версии убирает команда brew cleanup", "brew cleanup removes old versions"), "/opt/homebrew"),
-            (L("Системы симуляторов iOS", "iOS Simulator runtimes"), L("Удаляются в Xcode → Settings → Components", "Remove in Xcode → Settings → Components"), "\(assets)iOSSimulatorRuntime"),
-            (L("Документация Apple для разработчиков", "Apple developer documentation"), L("Загружается для Xcode", "Downloaded for Xcode"), "\(assets)AppleDeveloperDocumentation"),
-            (L("Временные файлы Claude Code", "Claude Code temporary files"), L("Рабочие файлы сессий", "Session working files"), "/private/tmp/claude-\(uid)"),
-            (L("Проекты IDE", "IDE projects"), L("Ваш код и сборки", "Your code and builds"), "\(home)/IdeaProjects"),
-            (L("Общий кэш инструментов", "Shared tool cache"), "~/.cache", "\(home)/.cache"),
-            (L("Кэш Gradle", "Gradle cache"), "~/.gradle", "\(home)/.gradle"),
-            (L("Библиотеки Maven", "Maven libraries"), "~/.m2", "\(home)/.m2"),
-            (L("Пакеты npm", "npm packages"), "~/.npm", "\(home)/.npm")
+            (L("Индекс поиска Spotlight", "Spotlight search index"), L("Если занимает гигабайты, индекс можно пересоздать", "If it takes gigabytes, it can be rebuilt"), "\(home)/Library/Metadata/CoreSpotlight", .trashSpotlightIndex),
+            ("Homebrew", L("Очистка убирает только старые версии, установленные пакеты остаются", "Cleanup removes old versions only, installed packages stay"), "/opt/homebrew", .brewCleanup),
+            (L("Системы симуляторов iOS", "iOS Simulator runtimes"), L("Нужны для запуска симулятора, скачиваются заново в Xcode", "Needed to run the simulator, can be downloaded again in Xcode"), "\(assets)iOSSimulatorRuntime", .deleteSimulatorRuntimes),
+            (L("Документация Apple для разработчиков", "Apple developer documentation"), L("Загружается для Xcode", "Downloaded for Xcode"), "\(assets)AppleDeveloperDocumentation", .openXcode),
+            (L("Временные файлы Claude Code", "Claude Code temporary files"), L("Рабочие файлы сессий", "Session working files"), "/private/tmp/claude-\(uid)", nil),
+            (L("Проекты IDE", "IDE projects"), L("Ваш код и сборки", "Your code and builds"), "\(home)/IdeaProjects", nil),
+            (L("Общий кэш инструментов", "Shared tool cache"), "~/.cache", "\(home)/.cache", nil),
+            (L("Кэш Gradle", "Gradle cache"), "~/.gradle", "\(home)/.gradle", nil),
+            (L("Библиотеки Maven", "Maven libraries"), "~/.m2", "\(home)/.m2", nil),
+            (L("Пакеты npm", "npm packages"), "~/.npm", "\(home)/.npm", nil)
         ]
     }
 
@@ -144,10 +145,31 @@ enum DiskScanner {
                 guard FileManager.default.fileExists(atPath: candidate.path) else { return nil }
                 let measured = measure(at: URL(fileURLWithPath: candidate.path))
                 guard measured.size > 0 || measured.isAccessDenied else { return nil }
-                return OtherUsageItem(title: candidate.title, hint: candidate.hint, path: candidate.path, size: measured.size, isAccessDenied: measured.isAccessDenied)
+                return OtherUsageItem(title: candidate.title, hint: candidate.hint, path: candidate.path, size: measured.size, isAccessDenied: measured.isAccessDenied, action: candidate.action)
             }
             .sorted { $0.size > $1.size }
         }.value
+    }
+
+    /// Runs the cleanup behind a button on the "Outside apps" tab. Returns an error text or nil.
+    static func perform(_ action: OtherUsageAction, on item: OtherUsageItem) async -> String? {
+        let command: (binary: String, args: [String])
+        switch action {
+        case .trashSpotlightIndex:
+            return await SafetyGuard.delete(paths: [(item.path, item.size)], policy: .trash).failures.first
+        case .openXcode:
+            let opened = await ShellRunner.run("/usr/bin/open", args: ["-b", "com.apple.dt.Xcode"])
+            return opened.exitCode == 0 ? nil : opened.stderr
+        case .brewCleanup:
+            command = ("brew", ["cleanup"])
+        case .deleteSimulatorRuntimes:
+            command = ("xcrun", ["simctl", "runtime", "delete", "all"])
+        }
+        guard let path = ShellRunner.findBinary(command.binary) else {
+            return L("\(command.binary) не найден", "\(command.binary) not found")
+        }
+        let result = await ShellRunner.run(path, args: command.args, timeoutSeconds: 300)
+        return result.exitCode == 0 ? nil : result.stderr
     }
 
     private static func isLikelyCachePath(_ path: String) -> Bool {
