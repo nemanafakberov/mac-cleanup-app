@@ -4,6 +4,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
 ### Added
 - Applications now count group containers and the data folders of Claude, ChatGPT (Codex) and Gemini. None of these is selected together with the app.
 - Disk map has an "Outside apps" tab: Homebrew, iOS Simulator runtimes, developer documentation, tool caches and projects.
@@ -41,7 +43,8 @@ First public release.
 - AI assistant through Claude Code, Codex or Gemini CLI.
 - Menu bar monitor and command palette.
 
-[Unreleased]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/nemanafakberov/mac-cleanup-app/releases/tag/v1.0.0
