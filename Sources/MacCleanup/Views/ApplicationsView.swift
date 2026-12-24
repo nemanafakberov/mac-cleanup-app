@@ -210,8 +210,8 @@ struct ApplicationsView: View {
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(ByteFormatter.string(app.size))
                             .font(.subheadline.weight(.bold).monospacedDigit())
-                        if app.relatedDataSize > 0 {
-                            Text(L("+ \(ByteFormatter.string(app.relatedDataSize)) данных", "+ \(ByteFormatter.string(app.relatedDataSize)) data"))
+                        if app.relatedDataSize > 0 || app.hasDeniedData {
+                            Text(L("+ \(sizeLabel(app.relatedDataSize, isAccessDenied: app.hasDeniedData)) данных", "+ \(sizeLabel(app.relatedDataSize, isAccessDenied: app.hasDeniedData)) data"))
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
@@ -317,7 +317,7 @@ struct ApplicationsView: View {
 
                                 RevealButton(path: rel.path)
 
-                                Text(ByteFormatter.string(rel.size))
+                                Text(sizeLabel(rel.size, isAccessDenied: rel.isAccessDenied))
                                     .font(.caption.weight(.semibold).monospacedDigit())
                                     .frame(width: 82, alignment: .trailing)
                             }

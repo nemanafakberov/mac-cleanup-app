@@ -47,6 +47,27 @@ final class AppDataTests: XCTestCase {
         XCTAssertEqual(found.first?.selectsWithApp, false)
     }
 
+    func testMatchesOnlyOwnGroupContainers() {
+        let id = "ru.keepcoder.Telegram"
+        XCTAssertTrue(AppsScanner.isGroupContainer("6N38VWS5BX.ru.keepcoder.Telegram", of: id))
+        XCTAssertTrue(AppsScanner.isGroupContainer("6N38VWS5BX.ru.keepcoder.Telegram.TelegramShare", of: id))
+        XCTAssertTrue(AppsScanner.isGroupContainer("group.ru.keepcoder.telegram", of: id))
+        XCTAssertFalse(AppsScanner.isGroupContainer("6N38VWS5BX.ru.keepcoder.TelegramBeta", of: id))
+        XCTAssertFalse(AppsScanner.isGroupContainer("com.apple.ru.keepcoder.Telegram", of: id))
+    }
+
+    func testUnreadableFolderIsReportedAsDenied() throws {
+        let home = try makeHome()
+        let locked = "\(home)/data/locked"
+        try makeDirectory(locked)
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked)
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked) }
+
+        XCTAssertTrue(DiskScanner.measure(at: URL(fileURLWithPath: locked)).isAccessDenied)
+        XCTAssertTrue(DiskScanner.measure(at: URL(fileURLWithPath: "\(home)/data")).isAccessDenied)
+        XCTAssertFalse(DiskScanner.measure(at: URL(fileURLWithPath: "\(home)/missing")).isAccessDenied)
+    }
+
     func testAppCheckboxLeavesExtraDataUnselected() {
         var app = InstalledApp(
             id: "a", name: "a", bundleID: nil, version: nil, path: "/a", size: 1,

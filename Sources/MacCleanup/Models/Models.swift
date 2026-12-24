@@ -183,17 +183,28 @@ struct DiskNode: Identifiable, Hashable, Sendable {
     let size: Int64
     let isDirectory: Bool
     let isLikelyCache: Bool
+    let isAccessDenied: Bool
     var children: [DiskNode]
 
-    init(name: String, path: String, size: Int64, isDirectory: Bool, isLikelyCache: Bool = false, children: [DiskNode] = []) {
+    init(name: String, path: String, size: Int64, isDirectory: Bool, isLikelyCache: Bool = false, isAccessDenied: Bool = false, children: [DiskNode] = []) {
         self.id = path
         self.name = name
         self.path = path
         self.size = size
         self.isDirectory = isDirectory
         self.isLikelyCache = isLikelyCache
+        self.isAccessDenied = isAccessDenied
         self.children = children
     }
+}
+
+struct OtherUsageItem: Identifiable, Sendable {
+    var id: String { path }
+    let title: String
+    let hint: String
+    let path: String
+    let size: Int64
+    let isAccessDenied: Bool
 }
 
 // MARK: - Applications Models
@@ -215,8 +226,9 @@ struct RelatedAppFile: Identifiable, Hashable, Sendable {
     var isSelected: Bool
     /// false: the app's checkbox doesn't select this folder, only its own does.
     let selectsWithApp: Bool
+    let isAccessDenied: Bool
 
-    init(id: UUID = UUID(), path: String, kind: String, size: Int64, isRegenerable: Bool = false, isSelected: Bool = true, selectsWithApp: Bool = true) {
+    init(id: UUID = UUID(), path: String, kind: String, size: Int64, isRegenerable: Bool = false, isSelected: Bool = true, selectsWithApp: Bool = true, isAccessDenied: Bool = false) {
         self.id = id
         self.path = path
         self.kind = kind
@@ -224,6 +236,7 @@ struct RelatedAppFile: Identifiable, Hashable, Sendable {
         self.isRegenerable = isRegenerable
         self.isSelected = isSelected
         self.selectsWithApp = selectsWithApp
+        self.isAccessDenied = isAccessDenied
     }
 }
 
@@ -243,6 +256,10 @@ struct InstalledApp: Identifiable, Hashable, Sendable {
     /// Excluding the .app itself.
     var relatedDataSize: Int64 {
         relatedFiles.reduce(0) { $0 + $1.size }
+    }
+
+    var hasDeniedData: Bool {
+        relatedFiles.contains(where: \.isAccessDenied)
     }
 
     /// The app's checkbox. Clearing it clears all selections.

@@ -171,3 +171,9 @@ struct FullDiskAccessBanner: View {
         }
     }
 }
+
+/// A folder size that says so when macOS didn't let us read all of it.
+func sizeLabel(_ size: Int64, isAccessDenied: Bool) -> String {
+    guard isAccessDenied else { return ByteFormatter.string(size) }
+    return size > 0 ? "≥ \(ByteFormatter.string(size))" : L("Нет доступа", "No access")
+}

@@ -135,6 +135,9 @@ enum AppsScanner {
         let found = Set(related.map(\.path))
         related += extraData(bundleID: bundleID, appURL: url, home: SafetyGuard.homePath)
             .filter { !found.contains($0.path) }
+        let known = Set(related.map(\.path))
+        related += groupContainers(bundleID: bundleID, home: SafetyGuard.homePath)
+            .filter { !known.contains($0.path) }
         related.sort { $0.size > $1.size }
 
         return InstalledApp(
@@ -174,18 +177,50 @@ enum AppsScanner {
             }
             if hit && !seen.contains(entry.path) {
                 seen.insert(entry.path)
-                let sz = DiskScanner.itemSize(at: URL(fileURLWithPath: entry.path))
+                let measured = DiskScanner.measure(at: URL(fileURLWithPath: entry.path))
                 matched.append(RelatedAppFile(
                     path: entry.path,
                     kind: entry.kind,
-                    size: sz,
+                    size: measured.size,
                     isRegenerable: entry.isRegenerable,
-                    isSelected: false
+                    isSelected: false,
+                    isAccessDenied: measured.isAccessDenied
                 ))
             }
         }
 
         return matched.sorted { $0.size > $1.size }
+    }
+
+    /// Group containers are named TEAMID.bundle.id or group.bundle.id.
+    static func isGroupContainer(_ folder: String, of bundleID: String) -> Bool {
+        let parts = folder.split(separator: ".", maxSplits: 1)
+        guard parts.count == 2 else { return false }
+        let prefix = parts[0]
+        let isTeamID = prefix.count == 10 && prefix.allSatisfy { $0.isNumber || $0.isUppercase }
+        guard isTeamID || prefix == "group" else { return false }
+        let name = parts[1].lowercased()
+        let id = bundleID.lowercased()
+        return name == id || name.hasPrefix(id + ".")
+    }
+
+    /// Shared containers can hold chats and documents, so they are not selected together with the app.
+    static func groupContainers(bundleID: String?, home: String) -> [RelatedAppFile] {
+        guard let bundleID, !bundleID.isEmpty else { return [] }
+        let base = "\(home)/Library/Group Containers"
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: base)) ?? []
+        return names.filter { isGroupContainer($0, of: bundleID) }.map { name in
+            let path = "\(base)/\(name)"
+            let measured = DiskScanner.measure(at: URL(fileURLWithPath: path))
+            return RelatedAppFile(
+                path: path,
+                kind: L("Общий контейнер", "Group container"),
+                size: measured.size,
+                isSelected: false,
+                selectsWithApp: false,
+                isAccessDenied: measured.isAccessDenied
+            )
+        }
     }
 
     /// Data that can't be found by name or bundle ID. It holds worlds, projects and settings,
@@ -207,6 +242,15 @@ enum AppsScanner {
                 ("\(home)/curseforge", L("Сборки и миры Minecraft", "Minecraft instances and worlds")),
                 ("\(home)/Documents/curseforge", L("Сборки и миры Minecraft", "Minecraft instances and worlds"))
             ]
+        case "com.anthropic.claudefordesktop":
+            candidates = [("\(home)/.claude", L("Данные Claude Code: история и настройки", "Claude Code data: history and settings"))]
+        case "com.openai.codex":
+            candidates = [
+                ("\(home)/.codex", L("Данные Codex: история и настройки", "Codex data: history and settings")),
+                ("\(home)/Library/Application Support/Codex", L("Файлы поддержки", "Support files"))
+            ]
+        case "com.google.geminimacos":
+            candidates = [("\(home)/.gemini", L("Данные Gemini: история и настройки", "Gemini data: history and settings"))]
         default:
             if bundleID.hasPrefix("com.jetbrains.") {
                 candidates = jetBrainsFolders(appURL: appURL, home: home)
@@ -217,12 +261,14 @@ enum AppsScanner {
             // The folder may be a symlink (Prism Launcher does this): measure what it points to
             let real = URL(fileURLWithPath: candidate.path).resolvingSymlinksInPath().path
             guard (try? SafetyGuard.validatePath(real, policy: .trash)) != nil else { return nil }
+            let measured = DiskScanner.measure(at: URL(fileURLWithPath: real))
             return RelatedAppFile(
                 path: real,
                 kind: candidate.kind,
-                size: DiskScanner.itemSize(at: URL(fileURLWithPath: real)),
+                size: measured.size,
                 isSelected: false,
-                selectsWithApp: false
+                selectsWithApp: false,
+                isAccessDenied: measured.isAccessDenied
             )
         }
     }

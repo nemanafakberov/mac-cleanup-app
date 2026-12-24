@@ -6,6 +6,8 @@ struct SpaceMapView: View {
     @State private var hoveredNode: DiskNode?
     @State private var olderSnapID: UUID?
     @State private var newerSnapID: UUID?
+    @State private var otherUsage: [OtherUsageItem]?
+    @State private var isMeasuringOther = false
 
     private var currentNode: DiskNode? {
         state.spaceMapStack.last ?? state.spaceMapRoot
@@ -16,11 +18,12 @@ struct SpaceMapView: View {
             ScreenHeader(.spaceMap) {
                 Picker("", selection: $selectedTab) {
                     Text(L("Папки", "Folders")).tag(0)
+                    Text(L("Вне приложений", "Outside apps")).tag(2)
                     Text(L("Изменения (\(state.diskSnapshots.count))", "Changes (\(state.diskSnapshots.count))")).tag(1)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 220)
+                .frame(width: 320)
 
                 if state.spaceMapRoot != nil {
                     Button {
@@ -32,12 +35,16 @@ struct SpaceMapView: View {
                 }
 
                 Button {
-                    Task { await state.scanSpaceMap() }
+                    if selectedTab == 2 {
+                        measureOtherUsage()
+                    } else {
+                        Task { await state.scanSpaceMap() }
+                    }
                 } label: {
                     Label(L("Сканировать", "Scan"), systemImage: "arrow.clockwise")
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(state.isScanningSpaceMap)
+                .disabled(selectedTab == 2 ? isMeasuringOther : state.isScanningSpaceMap)
             }
             .headerInsets()
 
@@ -45,6 +52,8 @@ struct SpaceMapView: View {
 
             if selectedTab == 0 {
                 treemapTab
+            } else if selectedTab == 2 {
+                otherUsageTab
             } else {
                 snapshotsDiffTab
             }
@@ -69,7 +78,7 @@ struct SpaceMapView: View {
                         .font(.subheadline.weight(idx == state.spaceMapStack.count - 1 ? .semibold : .regular))
                     }
                     Spacer()
-                    Text(L("Всего: \(ByteFormatter.string(current.size))", "Total: \(ByteFormatter.string(current.size))"))
+                    Text(L("Всего: \(sizeLabel(current.size, isAccessDenied: current.isAccessDenied))", "Total: \(sizeLabel(current.size, isAccessDenied: current.isAccessDenied))"))
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
@@ -124,9 +133,9 @@ struct SpaceMapView: View {
                             ExplainButton(path: child.path, size: child.size)
                             RevealButton(path: child.path)
 
-                            Text(ByteFormatter.string(child.size))
+                            Text(sizeLabel(child.size, isAccessDenied: child.isAccessDenied))
                                 .font(.subheadline.monospacedDigit())
-                                .frame(width: 84, alignment: .trailing)
+                                .frame(width: 96, alignment: .trailing)
                         }
                     }
                     .listStyle(.inset)
@@ -184,6 +193,45 @@ struct SpaceMapView: View {
             }
         }
         .help("\(tile.node.path) — \(ByteFormatter.string(tile.node.size))")
+    }
+
+    private func measureOtherUsage() {
+        isMeasuringOther = true
+        Task {
+            otherUsage = await DiskScanner.scanOtherUsage()
+            isMeasuringOther = false
+        }
+    }
+
+    @ViewBuilder
+    private var otherUsageTab: some View {
+        if let items = otherUsage {
+            List(items) { item in
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).font(.subheadline.weight(.medium))
+                        Text(item.hint).font(.caption).foregroundStyle(.secondary)
+                        Text(item.path).font(.caption2).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer()
+                    RevealButton(path: item.path)
+                    Text(sizeLabel(item.size, isAccessDenied: item.isAccessDenied))
+                        .font(.subheadline.monospacedDigit())
+                        .frame(width: 96, alignment: .trailing)
+                }
+            }
+            .listStyle(.inset)
+        } else {
+            EmptyScanView(
+                icon: "tray.full",
+                title: L("Что занимает место кроме приложений", "What takes space besides apps"),
+                message: L("Homebrew, симуляторы, кэши инструментов и проекты.", "Homebrew, simulators, tool caches and projects."),
+                actionTitle: L("Посчитать", "Measure"),
+                isLoading: isMeasuringOther
+            ) {
+                measureOtherUsage()
+            }
+        }
     }
 
     @ViewBuilder

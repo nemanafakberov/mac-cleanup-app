@@ -3,6 +3,11 @@ import Foundation
 enum DiskScanner {
     /// Space taken on disk (allocated size); symlinks are not followed.
     static func itemSize(at url: URL) -> Int64 {
+        measure(at: url).size
+    }
+
+    /// isAccessDenied: macOS refused to open something inside, so the size is incomplete.
+    static func measure(at url: URL) -> (size: Int64, isAccessDenied: Bool) {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [
             .isRegularFileKey,
@@ -13,22 +18,28 @@ enum DiskScanner {
             .fileSizeKey
         ]
 
-        guard let values = try? url.resourceValues(forKeys: keys) else { return 0 }
-        if values.isSymbolicLink == true { return 0 }
+        let values: URLResourceValues
+        do { values = try url.resourceValues(forKeys: keys) } catch { return (0, isPermissionError(error)) }
+        if values.isSymbolicLink == true { return (0, false) }
 
         if values.isRegularFile == true {
-            return Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? values.fileSize ?? 0)
+            return (Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? values.fileSize ?? 0), false)
         }
 
-        guard values.isDirectory == true else { return 0 }
+        guard values.isDirectory == true else { return (0, false) }
 
         var total: Int64 = 0
+        var isAccessDenied = false
         guard let enumerator = fm.enumerator(
             at: url,
             includingPropertiesForKeys: Array(keys),
-            options: []
+            options: [],
+            errorHandler: { _, error in
+                if isPermissionError(error) { isAccessDenied = true }
+                return true
+            }
         ) else {
-            return 0
+            return (0, false)
         }
 
         // Walk all files, hidden ones included; skip symlinks without skipDescendants(),
@@ -42,7 +53,11 @@ enum DiskScanner {
                 total += Int64(rv.totalFileAllocatedSize ?? rv.fileAllocatedSize ?? rv.fileSize ?? 0)
             }
         }
-        return total
+        return (total, isAccessDenied)
+    }
+
+    private static func isPermissionError(_ error: Error) -> Bool {
+        (error as? CocoaError)?.code == .fileReadNoPermission
     }
 
     static func scanSpaceMap(rootPath: String, maxDepth: Int = 2) async -> DiskNode {
@@ -66,8 +81,8 @@ enum DiskScanner {
         }
 
         if depth >= maxDepth {
-            let sz = itemSize(at: url)
-            return DiskNode(name: name, path: url.path, size: sz, isDirectory: true, isLikelyCache: cacheHint)
+            let measured = measure(at: url)
+            return DiskNode(name: name, path: url.path, size: measured.size, isDirectory: true, isLikelyCache: cacheHint, isAccessDenied: measured.isAccessDenied)
         }
 
         guard let contents = try? fm.contentsOfDirectory(
@@ -75,7 +90,7 @@ enum DiskScanner {
             includingPropertiesForKeys: keys,
             options: []
         ) else {
-            return DiskNode(name: name, path: url.path, size: 0, isDirectory: true, isLikelyCache: cacheHint)
+            return DiskNode(name: name, path: url.path, size: 0, isDirectory: true, isLikelyCache: cacheHint, isAccessDenied: true)
         }
 
         let children: [DiskNode] = await withTaskGroup(of: DiskNode?.self) { group in
@@ -88,7 +103,7 @@ enum DiskScanner {
             }
             var result: [DiskNode] = []
             for await node in group {
-                if let node, node.size > 0 {
+                if let node, node.size > 0 || node.isAccessDenied {
                     result.append(node)
                 }
             }
@@ -102,8 +117,37 @@ enum DiskScanner {
             size: total,
             isDirectory: true,
             isLikelyCache: cacheHint,
+            isAccessDenied: children.contains(where: \.isAccessDenied),
             children: children
         )
+    }
+
+    /// Large folders that belong to no app in the list. Shown for information, never deleted from here.
+    static func otherUsageCandidates(home: String, uid: uid_t) -> [(title: String, hint: String, path: String)] {
+        let assets = "/System/Library/AssetsV2/com_apple_MobileAsset_"
+        return [
+            ("Homebrew", L("Старые версии убирает команда brew cleanup", "brew cleanup removes old versions"), "/opt/homebrew"),
+            (L("Системы симуляторов iOS", "iOS Simulator runtimes"), L("Удаляются в Xcode → Settings → Components", "Remove in Xcode → Settings → Components"), "\(assets)iOSSimulatorRuntime"),
+            (L("Документация Apple для разработчиков", "Apple developer documentation"), L("Загружается для Xcode", "Downloaded for Xcode"), "\(assets)AppleDeveloperDocumentation"),
+            (L("Временные файлы Claude Code", "Claude Code temporary files"), L("Рабочие файлы сессий", "Session working files"), "/private/tmp/claude-\(uid)"),
+            (L("Проекты IDE", "IDE projects"), L("Ваш код и сборки", "Your code and builds"), "\(home)/IdeaProjects"),
+            (L("Общий кэш инструментов", "Shared tool cache"), "~/.cache", "\(home)/.cache"),
+            (L("Кэш Gradle", "Gradle cache"), "~/.gradle", "\(home)/.gradle"),
+            (L("Библиотеки Maven", "Maven libraries"), "~/.m2", "\(home)/.m2"),
+            (L("Пакеты npm", "npm packages"), "~/.npm", "\(home)/.npm")
+        ]
+    }
+
+    static func scanOtherUsage() async -> [OtherUsageItem] {
+        await Task.detached {
+            otherUsageCandidates(home: SafetyGuard.homePath, uid: getuid()).compactMap { candidate -> OtherUsageItem? in
+                guard FileManager.default.fileExists(atPath: candidate.path) else { return nil }
+                let measured = measure(at: URL(fileURLWithPath: candidate.path))
+                guard measured.size > 0 || measured.isAccessDenied else { return nil }
+                return OtherUsageItem(title: candidate.title, hint: candidate.hint, path: candidate.path, size: measured.size, isAccessDenied: measured.isAccessDenied)
+            }
+            .sorted { $0.size > $1.size }
+        }.value
     }
 
     private static func isLikelyCachePath(_ path: String) -> Bool {

@@ -4,6 +4,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Applications now count group containers and the data folders of Claude, ChatGPT (Codex) and Gemini. None of these is selected together with the app.
+- Disk map has an "Outside apps" tab: Homebrew, iOS Simulator runtimes, developer documentation, tool caches and projects.
+
+### Fixed
+- Folders that macOS doesn't let the app read are marked "No access" (or "≥ size") instead of counting as empty.
+
 ## [1.0.2] - 2026-12-15
 
 ### Fixed
