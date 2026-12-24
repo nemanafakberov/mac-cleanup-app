@@ -4,6 +4,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-24
+
 ### Fixed
 - Applications find more of their data: App Scripts, folders that are symlinks, and names that differ from the app's (for example "claude-3p" or "group.com.google.gemini"). Symlink targets and group containers are not selected together with the app.
 
@@ -46,7 +48,8 @@ First public release.
 - AI assistant through Claude Code, Codex or Gemini CLI.
 - Menu bar monitor and command palette.
 
-[Unreleased]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/nemanafakberov/mac-cleanup-app/compare/v1.0.0...v1.0.1
